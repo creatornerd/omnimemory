@@ -17,6 +17,9 @@
   padding: 2px 0;
   background: var(--under);
   pointer-events: auto;
+  /* Selecting the page's text never paints over the card. */
+  -webkit-user-select: none;
+  user-select: none;
   font: 13px/18px ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--v-ink);
   -webkit-font-smoothing: antialiased;
@@ -110,7 +113,8 @@
 .om-veil .om-veil-hide {
   all: unset;
   position: absolute;
-  top: 2px;
+  /* Beside "[End of context]", the block's short last line, so no text is covered. */
+  bottom: 2px;
   right: 2px;
   display: inline-flex;
   align-items: center;

@@ -1,6 +1,7 @@
 import { CONTEXT_FOOTER, CONTEXT_HEADER } from '../../core/context';
 import type { SiteAdapter } from '../adapters';
 import { isTextControl } from '../insert';
+import { isDarkColor, toRgba, type Rgba } from './color';
 
 /**
  * Finding OmniMemory's context blocks on the page (in the message box and in
@@ -40,6 +41,12 @@ export interface ContextBlock {
    * the area it scrolls in.
    */
   inFlow: boolean;
+  /**
+   * The highest z-index between the text and `home`. A box that holds the
+   * text with a z-index of its own (ChatGPT's message box has 1) would
+   * otherwise be drawn over the card.
+   */
+  lift: number | null;
   /** Boxes that cut off the text (scrolling areas and the like), innermost first. */
   clippers: Element[];
   /** The caret is inside the block, so the user is editing it. */
@@ -118,27 +125,80 @@ function homeFor(el: Element, avoid: Element | null): { home: Element; inFlow: b
   return { home: document.body, inFlow: false };
 }
 
-function parseColor(value: string): [number, number, number, number] | null {
-  const parts = value.match(/[\d.]+/g);
-  if (!parts || parts.length < 3) return null;
-  return [Number(parts[0]), Number(parts[1]), Number(parts[2]), parts.length > 3 ? Number(parts[3]) : 1];
+function liftOver(el: Element, home: Element): number | null {
+  let top: number | null = null;
+  for (let current: Element | null = el; current && current !== home; current = current.parentElement) {
+    const z = parseInt(getComputedStyle(current).zIndex, 10);
+    if (!Number.isNaN(z)) top = Math.max(top ?? z, z);
+  }
+  return top;
 }
 
-/** The first solid background behind `el`. */
+/**
+ * The colour you actually see behind `el`: see-through backgrounds (Claude's
+ * message bubbles are one) are mixed over the solid one behind them.
+ */
 function backgroundOf(el: Element | null): string {
+  const layers: Rgba[] = [];
   for (let current = el; current; current = current.parentElement) {
-    const color = parseColor(getComputedStyle(current).backgroundColor);
-    if (color && color[3] >= 0.85) return `rgb(${color[0]}, ${color[1]}, ${color[2]})`;
+    const color = toRgba(getComputedStyle(current).backgroundColor);
+    if (!color || color[3] === 0) continue;
+    layers.push(color);
+    if (color[3] >= 0.99) break;
   }
-  return '';
+  if (layers.length === 0) return '';
+  const bottom = layers[layers.length - 1];
+  let [r, g, b] = bottom[3] >= 0.99 ? bottom : [255, 255, 255];
+  for (let i = layers.length - (bottom[3] >= 0.99 ? 2 : 1); i >= 0; i -= 1) {
+    const [lr, lg, lb, a] = layers[i];
+    r = lr * a + r * (1 - a);
+    g = lg * a + g * (1 - a);
+    b = lb * a + b * (1 - a);
+  }
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+}
+
+/** The nearest box around `el` with a background of its own (a message bubble), if it's not the whole page. */
+function bubbleOf(el: Element): Element | null {
+  for (let current: Element | null = el; current && current !== document.body; current = current.parentElement) {
+    const color = toRgba(getComputedStyle(current).backgroundColor);
+    if (!color || color[3] === 0 || getComputedStyle(current).display.startsWith('inline')) continue;
+    return current.getBoundingClientRect().width < window.innerWidth * 0.8 ? current : null;
+  }
+  return null;
+}
+
+const BLOCK_TAGS = /^(P|DIV|LI|UL|OL|H[1-6]|PRE|BLOCKQUOTE|SECTION|ARTICLE|TABLE|TR)$/;
+
+/**
+ * The text of a range with its lines where the page shows them: paragraphs
+ * and line breaks become new lines, and words split across nodes (by
+ * spellcheck marks, highlights and the like) stay whole.
+ */
+export function rangeText(range: Range): string {
+  let out = '';
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      out += (node as Text).data;
+      return;
+    }
+    const tag = node instanceof Element ? node.tagName : '';
+    if (SKIP.has(tag)) return;
+    if (tag === 'BR') {
+      out += '\n';
+      return;
+    }
+    const block = BLOCK_TAGS.test(tag);
+    if (block) out += '\n';
+    node.childNodes.forEach(walk);
+    if (block) out += '\n';
+  };
+  walk(range.cloneContents());
+  return out;
 }
 
 /** Light or dark, for text drawn on `background`. */
-export function isDark(background: string): boolean {
-  const color = parseColor(background);
-  if (!color) return false;
-  return (0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2]) / 255 < 0.5;
-}
+export const isDark = isDarkColor;
 
 function usable(node: Text, composer: Element | null, inComposer: boolean): boolean {
   const parent = node.parentElement;
@@ -160,21 +220,22 @@ function rangesIn(root: Node, composer: Element | null, inComposer: boolean): { 
       from = 0;
       continue;
     }
-    // Look for the footer, in this text node or one of the next few.
-    const pieces: string[] = [];
+    // Look for the footer, in this text node or one of the next few. A
+    // header that comes first means this block was never finished.
     const ahead = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     ahead.currentNode = node;
     let current: Text | null = node;
     let offset = at;
     let end: { node: Text; index: number } | null = null;
     for (let step = 0; current && step < MAX_NODES; step += 1) {
-      const index = current.data.indexOf(CONTEXT_FOOTER, offset + (current === node ? HEAD.length : 0));
+      const after = offset + (current === node ? HEAD.length : 0);
+      const index = current.data.indexOf(CONTEXT_FOOTER, after);
+      const again = current.data.indexOf(HEAD, after);
+      if (again >= 0 && (index < 0 || again < index)) break;
       if (index >= 0) {
-        pieces.push(current.data.slice(offset, index + CONTEXT_FOOTER.length));
         end = { node: current, index: index + CONTEXT_FOOTER.length };
         break;
       }
-      pieces.push(current.data.slice(offset));
       current = ahead.nextNode() as Text | null;
       offset = 0;
     }
@@ -186,7 +247,7 @@ function rangesIn(root: Node, composer: Element | null, inComposer: boolean): { 
     const range = document.createRange();
     range.setStart(node, at);
     range.setEnd(end.node, end.index);
-    found.push({ range, memories: memoriesIn(pieces.join('\n')) });
+    found.push({ range, memories: memoriesIn(rangeText(range)) });
     walker.currentNode = end.node;
     node = end.node;
     from = end.index;
@@ -205,12 +266,17 @@ function rangeBlock(
   const container = range.commonAncestorContainer;
   const element = container instanceof Element ? container : container.parentElement;
   if (!element) return null;
+  const place = homeFor(element, kind === 'draft' ? composer : null);
+  // The message bubble the block starts in (Claude's sits inside a wider row).
+  const start = range.startContainer.parentElement ?? element;
+  const bubble = bubbleOf(start);
   return {
     key,
     kind,
     memories,
-    background: backgroundOf(element),
-    ...homeFor(element, kind === 'draft' ? composer : null),
+    background: backgroundOf(start),
+    ...place,
+    lift: liftOver(element, place.home),
     clippers: clippers(element),
     measure() {
       if (!range.startContainer.isConnected || !range.endContainer.isConnected || !element) return null;
@@ -219,8 +285,15 @@ function rangeBlock(
       // As wide as the text column, from the header's line to the footer's.
       const column = element.getBoundingClientRect();
       const style = getComputedStyle(element);
-      const left = Math.min(text.left, column.left + parseFloat(style.paddingLeft));
-      const right = Math.max(text.right, column.right - parseFloat(style.paddingRight));
+      let left = Math.min(text.left, column.left + parseFloat(style.paddingLeft));
+      let right = Math.max(text.right, column.right - parseFloat(style.paddingRight));
+      // Never wider than the bubble's inside, or it would cover the bubble's own edges.
+      if (bubble?.isConnected) {
+        const box = bubble.getBoundingClientRect();
+        const look = getComputedStyle(bubble);
+        left = Math.max(left, box.left + bubble.clientLeft + parseFloat(look.paddingLeft) - 2);
+        right = Math.min(right, box.right - parseFloat(look.borderRightWidth) - parseFloat(look.paddingRight) + 2);
+      }
       return { top: text.top - 1, bottom: text.bottom + 1, left, right };
     },
     editing,
@@ -305,6 +378,7 @@ function textareaBlock(el: HTMLTextAreaElement | HTMLInputElement): ContextBlock
     memories: memoriesIn(el.value.slice(found[0], found[1])),
     background: backgroundOf(el),
     ...homeFor(el, el),
+    lift: liftOver(el, homeFor(el, el).home),
     clippers: [el, ...clippers(el.parentElement ?? el)],
     measure() {
       if (!el.isConnected) return null;

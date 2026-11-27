@@ -4,7 +4,7 @@
  * The page's HTML already shows each picture in its finished state, so with
  * JavaScript off, or "reduce motion" turned on, nothing moves and nothing is
  * missing. Each step plays when it scrolls into view and repeats slowly while
- * it stays there; the hero plays once.
+ * it stays there.
  */
 (function () {
   if (!('IntersectionObserver' in window)) return;
@@ -169,33 +169,67 @@
       };
     },
 
-    // The chat panel: suggested memories are ticked by you, and the preview
-    // shows them going in above what you typed.
+    // What the extension does as you type: memories that fit show up as a
+    // small chip by the Memory button; Add puts them in as a compact card,
+    // right above what you typed. Each pass is on the next chatbot: the
+    // same memories work on all three.
     hero: function (root) {
-      var items = Array.prototype.slice.call(root.querySelectorAll('.tray-item[data-line]'));
-      var preview = root.querySelector('[data-preview]');
-      var lines = root.querySelectorAll('.tp-line');
-      var hint = root.querySelector('[data-hint]');
-      var btn = root.querySelector('[data-btn]');
-      function state(n) {
-        items.forEach(function (item, index) { item.classList.toggle('on', index < n); });
-        lines.forEach(function (line, index) { line.classList.toggle('out', index >= n); });
-        preview.classList.toggle('closed', n === 0);
-        hint.textContent = n ? '' : 'Tick memories to add them';
-        btn.textContent = n ? 'Add ' + n + ' to message' : 'Add to message';
-        btn.classList.toggle('dim', !n);
+      var draft = root.querySelector('[data-type]');
+      var fit = root.querySelector('[data-fit]');
+      var add = root.querySelector('[data-add]');
+      var slot = root.querySelector('[data-slot]');
+      var flash = root.querySelector('[data-flash]');
+      var host = root.querySelector('[data-host]');
+      var logos = root.querySelectorAll('[data-logo]');
+      var text = draft.textContent.trim();
+      var sites = [
+        ['chatgpt', 'chatgpt.com'],
+        ['claude', 'claude.ai'],
+        ['gemini', 'gemini.google.com'],
+      ];
+      var turn = 0;
+      function site(index) {
+        host.textContent = sites[index][1];
+        logos.forEach(function (logo) {
+          // An attribute, not .hidden: the ChatGPT logo is an <svg>.
+          logo.toggleAttribute('hidden', logo.getAttribute('data-logo') !== sites[index][0]);
+        });
       }
       return {
-        once: true,
-        reset: function () { state(0); },
-        steps: function () {
-          return [
-            [800, function () { state(1); }],
-            [550, function () { state(2); }],
-            [600, function () { press(btn); }],
-          ];
+        reset: function () {
+          site(turn % sites.length);
+          draft.textContent = '';
+          draft.classList.add('typing');
+          show(fit, true);
+          fit.classList.add('out');
+          slot.classList.add('closed');
+          show(flash, false);
         },
-        finish: function () { state(items.length); },
+        steps: function () {
+          var list = [];
+          for (var i = 1; i <= text.length; i += 1) {
+            list.push([i === 1 ? 900 : 36, (function (n) {
+              return function () { draft.textContent = text.slice(0, n); };
+            })(i)]);
+          }
+          list.push([650, function () { fit.classList.remove('out'); }]);
+          list.push([1200, function () { press(add); }]);
+          list.push([200, function () {
+            show(fit, false);
+            slot.classList.remove('closed');
+            show(flash, true);
+          }]);
+          list.push([2200, function () { show(flash, false); }]);
+          list.push([2400, function () { turn += 1; }]);
+          return list;
+        },
+        finish: function () {
+          draft.textContent = text;
+          draft.classList.remove('typing');
+          show(fit, false);
+          slot.classList.remove('closed');
+          show(flash, false);
+        },
       };
     },
   };

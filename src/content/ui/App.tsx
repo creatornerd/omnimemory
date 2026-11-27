@@ -5,6 +5,8 @@ import { MAX_CONTENT_LENGTH } from '../../core/types';
 import type { SiteAdapter } from '../adapters';
 import { ContextCards } from './ContextCards';
 import { FitBar } from './FitBar';
+import { toRgba } from './color';
+import { besideButton, floatsOver, textWidth } from './spot';
 import { Mark } from './Mark';
 import { Panel } from './Panel';
 
@@ -20,13 +22,32 @@ interface Placement {
   top: number;
   /** True when no composer was found and the launcher sits in the corner. */
   docked: boolean;
+  /** Something of the site's (a banner, a menu, a dialog) is over this spot. */
+  covered: boolean;
+}
+
+const OURS = new Set(['omnimemory-root', 'omnimemory-veil']);
+
+/** Would the button cover something the site shows on top (a banner, a menu, a dialog)? */
+function coveredBySite(left: number, top: number, composer: Element): boolean {
+  const points = [
+    [left + 6, top + 6],
+    [left + PILL_W - 6, top + 6],
+    [left + 6, top + PILL - 6],
+    [left + PILL_W - 6, top + PILL - 6],
+    [left + PILL_W / 2, top + PILL / 2],
+  ];
+  return points.some(([x, y]) => {
+    const hit = document.elementsFromPoint(x, y).find((el) => !OURS.has(el.tagName.toLowerCase()));
+    return !!hit && floatsOver(hit, composer);
+  });
 }
 
 function computePlacement(adapter: SiteAdapter): Placement {
   const composer = adapter.findComposer();
   const maxLeft = window.innerWidth - PILL_W - GAP;
   const maxTop = window.innerHeight - PILL - GAP;
-  if (!composer) return { left: maxLeft - 8, top: maxTop - 8, docked: true };
+  if (!composer) return { left: maxLeft - 8, top: maxTop - 8, docked: true, covered: false };
 
   const rect = adapter.findAnchor(composer).getBoundingClientRect();
   // Just outside the composer's top-right corner (or bottom-right, where the
@@ -35,11 +56,9 @@ function computePlacement(adapter: SiteAdapter): Placement {
   let top = rect.top - PILL - 6;
   if (adapter.launcher === 'below' && below + PILL <= window.innerHeight - 2) top = below;
   else if (top < GAP) top = below;
-  return {
-    left: Math.round(Math.min(Math.max(rect.right - PILL_W - 2, GAP), maxLeft)),
-    top: Math.round(Math.min(Math.max(top, GAP), maxTop)),
-    docked: false,
-  };
+  const left = Math.round(Math.min(Math.max(rect.right - PILL_W - 2, GAP), maxLeft));
+  top = Math.round(Math.min(Math.max(top, GAP), maxTop));
+  return { left, top, docked: false, covered: coveredBySite(left, top, composer) };
 }
 
 /** Follow the composer around as the site re-lays itself out. */
@@ -49,7 +68,12 @@ function usePlacement(adapter: SiteAdapter): Placement {
     const update = () => {
       const next = computePlacement(adapter);
       setPlacement((current) =>
-        current.left === next.left && current.top === next.top && current.docked === next.docked ? current : next,
+        current.left === next.left &&
+        current.top === next.top &&
+        current.docked === next.docked &&
+        current.covered === next.covered
+          ? current
+          : next,
       );
     };
     const timer = setInterval(update, 350);
@@ -68,11 +92,10 @@ function usePlacement(adapter: SiteAdapter): Placement {
 function detectTheme(): 'light' | 'dark' {
   for (const el of [document.body, document.documentElement]) {
     if (!el) continue;
-    const match = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
-    if (!match || match.length < 3) continue;
-    const [r, g, b, a = '1'] = match;
-    if (Number(a) === 0) continue;
-    const luminance = (0.2126 * Number(r) + 0.7152 * Number(g) + 0.0722 * Number(b)) / 255;
+    const color = toRgba(getComputedStyle(el).backgroundColor);
+    if (!color || color[3] === 0) continue;
+    const [r, g, b] = color;
+    const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
     return luminance < 0.45 ? 'dark' : 'light';
   }
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -203,25 +226,28 @@ export function App({ adapter }: { adapter: SiteAdapter }) {
   return (
     <div className="om-root" data-theme={theme} ref={rootRef}>
       <ContextCards adapter={adapter} />
-      <button
-        className="om-pill"
-        style={{ left: placement.left, top: placement.top }}
-        aria-label="OmniMemory"
-        aria-expanded={open}
-        title="OmniMemory — add context from your memories (Alt+Shift+M)"
-        // Keep the page's text selection and composer focus intact on click.
-        onPointerDown={(event) => event.preventDefault()}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={toggle}
-      >
-        <Mark size={16} />
-        <span>Memory</span>
-      </button>
+      {/* Out of the way while the site shows something on top in this spot. */}
+      {(!placement.covered || open) && (
+        <button
+          className="om-pill"
+          style={{ left: placement.left, top: placement.top }}
+          aria-label="OmniMemory"
+          aria-expanded={open}
+          title="OmniMemory — add context from your memories (Alt+Shift+M)"
+          // Keep the page's text selection and composer focus intact on click.
+          onPointerDown={(event) => event.preventDefault()}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={toggle}
+        >
+          <Mark size={16} />
+          <span>Memory</span>
+        </button>
+      )}
 
-      {!placement.docked && (
+      {!placement.docked && !placement.covered && (
         <FitBar
           adapter={adapter}
-          pill={placement}
+          pill={{ left: placement.left, top: placement.top, width: PILL_W, height: PILL }}
           hidden={open || !!flash}
           onDone={done}
           onOpen={(ids) => {
@@ -232,19 +258,23 @@ export function App({ adapter }: { adapter: SiteAdapter }) {
         />
       )}
 
-      {flash && !open && (
-        <div
-          className="om-flash"
-          role="status"
-          // Beside the button, on the same line, so it doesn't cover the message box.
-          style={{
-            right: Math.min(window.innerWidth - 160, window.innerWidth - placement.left + 6),
-            top: placement.top,
-          }}
-        >
-          {flash}
-        </div>
-      )}
+      {flash &&
+        !open &&
+        !placement.covered &&
+        (() => {
+          // Beside the button, wherever that covers nothing of the site's.
+          const composer = adapter.findComposer();
+          const box = composer ? adapter.findAnchor(composer) : null;
+          const width = Math.min(320, textWidth(flash, 22));
+          const pill = { left: placement.left, top: placement.top, width: PILL_W, height: PILL };
+          const where = besideButton(pill, width, composer, box);
+          if (!where) return null;
+          return (
+            <div className="om-flash" role="status" style={{ left: where.left, top: where.top, width }}>
+              {flash}
+            </div>
+          );
+        })()}
 
       {open && (
         <Panel

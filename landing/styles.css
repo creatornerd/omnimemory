@@ -32,7 +32,8 @@
   --row-line: #f0efeb;
   --grid-line: #e8e7e3;
   --body-strong: #3a3a37;
-  --shadow-soft: var(--shadow-soft);
+  --shadow-soft: rgb(20 20 18 / 0.08);
+  --window-shadow: 0 1px 2px rgb(20 20 18 / 0.05), 0 28px 64px -18px rgb(20 20 18 / 0.22);
   color-scheme: light;
 }
 
@@ -67,6 +68,7 @@
   --grid-line: #2b2b29;
   --body-strong: #d6d5cf;
   --shadow-soft: rgb(0 0 0 / 0.3);
+  --window-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 28px 64px -18px rgb(0 0 0 / 0.7);
   color-scheme: dark;
 }
 
@@ -256,19 +258,18 @@ p {
 
 /* Hero */
 .hero {
-  padding-top: 80px;
-  padding-bottom: 72px;
-  display: flex;
-  flex-wrap: wrap;
+  padding-top: clamp(56px, 8vh, 104px);
+  padding-bottom: clamp(56px, 8vh, 96px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
   align-items: center;
-  gap: 56px;
+  gap: clamp(40px, 5vw, 84px);
 }
 .hero-copy {
-  flex: 1 1 420px;
   min-width: 0;
 }
 .hero h1 {
-  font-size: clamp(38px, 5.2vw, 60px);
+  font-size: clamp(38px, 4.1vw, 64px);
   line-height: 1.04;
   font-weight: 600;
   letter-spacing: -0.035em;
@@ -288,22 +289,86 @@ p {
   margin-top: 18px;
 }
 .hero-art {
-  flex: 1 1 440px;
+  position: relative;
+  isolation: isolate;
   min-width: 0;
-  background: var(--muted);
-  border-radius: 22px;
-  padding: 28px;
+}
+/* A soft glow behind the window, in the brand's blue. */
+.hero-art::before {
+  content: '';
+  position: absolute;
+  inset: -14% -10% -16%;
+  z-index: -1;
+  background:
+    radial-gradient(56% 52% at 60% 40%, color-mix(in srgb, var(--brand) 30%, transparent), transparent 72%),
+    radial-gradient(40% 38% at 14% 86%, color-mix(in srgb, var(--gemini) 22%, transparent), transparent 70%),
+    radial-gradient(36% 34% at 92% 90%, color-mix(in srgb, var(--claude) 16%, transparent), transparent 70%);
+  filter: blur(10px);
+  pointer-events: none;
 }
 
-/* Mock chat */
-.mock-chat {
+/* The hero's browser window */
+.browser {
   background: var(--surface);
-  border-radius: 16px;
   border: 1px solid var(--line-2);
-  padding: 22px 20px 18px;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--window-shadow);
+}
+.browser-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--subtle);
+}
+.lights {
+  display: flex;
+  gap: 7px;
+}
+.lights i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+.browser-url {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: min(240px, 46vw);
+  height: 27px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.browser-url .bot-logo[hidden] {
+  display: none;
+}
+.hero-chat {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  justify-content: flex-end;
+  gap: 16px;
+  min-height: clamp(280px, 24vw, 340px);
+  padding: 28px 28px 24px;
+}
+.hero-chat .bubble,
+.hero-chat .reply,
+.hero-chat .composer {
+  font-size: 14.5px;
+}
+.hero-chat .bubble {
+  padding: 9px 15px;
+}
+.hero-chat .reply {
+  line-height: 1.6;
 }
 .bubble {
   align-self: flex-end;
@@ -317,27 +382,7 @@ p {
   line-height: 1.6;
   color: var(--ink-2);
 }
-.tray {
-  background: var(--surface);
-  border: 1px solid var(--line-2);
-  border-radius: 14px;
-  box-shadow:
-    0 1px 2px rgb(20 20 18 / 0.05),
-    0 12px 28px rgb(20 20 18 / 0.09);
-  overflow: hidden;
-}
-.tray-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 6px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.tray-list {
-  padding: 2px 8px 8px;
-}
+
 .tray-item {
   display: flex;
   gap: 10px;
@@ -368,18 +413,7 @@ p {
   border-color: var(--brand);
   color: var(--on-ink);
 }
-.tray-foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 12px;
-  border-top: 1px solid var(--muted);
-  font-size: 11.5px;
-  color: var(--ink-3);
-}
-.tray-foot span:first-child {
-  flex: 1;
-}
+
 .mini-btn {
   height: 28px;
   padding: 0 13px;
@@ -412,6 +446,154 @@ p {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Hero: what the extension really draws. A small chip by the Memory button
+   when memories fit what you type; Add puts a compact card above the message. */
+.hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 28px;
+  margin-bottom: -6px;
+}
+.hero-row .flash {
+  white-space: nowrap;
+  padding: 6px 10px;
+  animation: om-rise 0.2s ease-out;
+}
+.fit-chip[hidden] {
+  display: none;
+}
+.fit-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: stretch;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--pill-line);
+  background: var(--surface);
+  box-shadow: 0 1px 2px var(--shadow-soft);
+  overflow: hidden;
+  font-size: 12px;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+.fit-chip.out {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.fit-chip > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fit-chip .icon {
+  width: 12px;
+  height: 12px;
+}
+.fit-count {
+  padding: 0 9px 0 10px;
+  font-weight: 500;
+}
+.fit-count .icon {
+  color: var(--brand);
+}
+.fit-add {
+  padding: 0 10px;
+  border-left: 1px solid var(--line);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 500;
+  transition: filter 0.15s ease;
+}
+.fit-add.press {
+  filter: brightness(0.92);
+  transform: none;
+}
+.fit-x {
+  width: 24px;
+  justify-content: center;
+  border-left: 1px solid var(--line);
+  color: var(--ink-3);
+}
+.hero-composer {
+  align-items: flex-end;
+}
+.hero-msg {
+  flex: 1;
+  min-width: 0;
+}
+.hero-card-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-bottom: 4px;
+  transition:
+    grid-template-rows 0.35s ease,
+    margin-bottom 0.35s ease,
+    opacity 0.3s ease;
+}
+.hero-card-slot > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.hero-card-slot.closed {
+  grid-template-rows: 0fr;
+  margin-bottom: 0;
+  opacity: 0;
+}
+.hero-card {
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 11px 7px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: var(--brand-soft);
+  font-size: 12.5px;
+  line-height: 19px;
+}
+.hc-head {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.hc-title {
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hc-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding-left: 14px;
+  color: var(--brand);
+  font-size: 12px;
+}
+.hc-show .icon {
+  width: 11px;
+  height: 11px;
+}
+.hc-line {
+  padding-left: 22px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hero-draft {
+  min-height: 22px;
+  line-height: 22px;
+}
+.hero-composer {
+  padding: 14px 14px 14px 18px;
+  border-radius: 22px;
 }
 
 /* Works with strip */
@@ -895,6 +1077,24 @@ p {
   max-width: 760px;
 }
 
+/* One column once the window would get cramped beside the headline. */
+@media (max-width: 980px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero-art {
+    width: 100%;
+    max-width: 640px;
+    justify-self: center;
+  }
+}
+/* Big monitors: a little more room, so the page doesn't sit in a thin strip. */
+@media (min-width: 1600px) {
+  .wrap {
+    max-width: 1240px;
+  }
+}
+
 @media (max-width: 760px) {
   .wrap {
     padding: 0 16px;
@@ -909,8 +1109,14 @@ p {
     padding-top: 48px;
     gap: 36px;
   }
-  .hero-art {
-    padding: 16px;
+  .hero-chat {
+    min-height: 0;
+    padding: 20px 16px 16px;
+  }
+  .hero-chat .bubble,
+  .hero-chat .reply,
+  .hero-chat .composer {
+    font-size: 13.5px;
   }
   .section {
     padding-top: 64px;
@@ -1108,71 +1314,6 @@ p {
 }
 
 /* ── Pictures that mirror the extension's own panel ── */
-.tray-section {
-  padding: 8px 8px 2px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.tray-preview {
-  display: grid;
-  grid-template-rows: 1fr;
-  padding: 0 12px 10px;
-  transition:
-    grid-template-rows 0.35s ease,
-    padding 0.35s ease,
-    opacity 0.3s ease;
-}
-.tray-preview > * {
-  min-height: 0;
-}
-.tray-preview.closed {
-  grid-template-rows: 0fr;
-  padding-bottom: 0;
-  opacity: 0;
-}
-.tray-preview > div:last-child {
-  overflow: hidden;
-}
-.tp-label {
-  padding-bottom: 4px;
-  font-size: 11px;
-  color: var(--ink-3);
-}
-.tp-box {
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  padding: 7px 9px;
-  font-size: 12px;
-  line-height: 1.45;
-}
-.tp-ctx {
-  display: grid;
-  gap: 2px;
-  margin-bottom: 5px;
-  padding: 5px 7px;
-  border-radius: 7px;
-  border-left: 2px solid var(--brand);
-  background: var(--brand-soft);
-  color: var(--ink-2);
-}
-.tp-line::before {
-  content: '• ';
-  color: var(--brand);
-}
-.tp-line {
-  transition: opacity 0.3s ease;
-}
-.tp-line.out {
-  display: none;
-}
-.mini-ghost {
-  background: transparent;
-  color: var(--ink-2);
-  border: 1px solid var(--line-strong);
-}
 .mini-btn.dim {
   opacity: 0.45;
 }

@@ -35,6 +35,7 @@
       <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></symbol>
       <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10" /><path d="M7 17 17 7" /></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="M12 5v14" /></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></symbol>
       <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0" /><circle cx="12" cy="12" r="3" /></symbol>
       <symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></symbol>
       <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></symbol>
@@ -86,29 +87,47 @@
         </div>
 
         <div class="hero-art" aria-hidden="true">
-          <div class="mock-chat">
-            <div class="bubble">What can I make with a can of chickpeas?</div>
-            <div class="reply">A quick chickpea curry, or roast them with lemon and paprika for a snack.</div>
-            <div class="tray" data-anim="hero">
-              <div class="tray-head"><img class="logo-mark" src="/logo.svg" width="16" height="16" alt="" />Suggested for this chat</div>
-              <div class="tray-list">
-                <div class="tray-item on" data-line="I’m vegetarian."><span class="tick"><svg class="icon" style="width: 10px; height: 10px; stroke-width: 3"><use href="#i-check" /></svg></span>I’m vegetarian.</div>
-                <div class="tray-item on" data-line="I cook for a family of four."><span class="tick"><svg class="icon" style="width: 10px; height: 10px; stroke-width: 3"><use href="#i-check" /></svg></span>I cook for a family of four.</div>
-                <div class="tray-section">Everything else</div>
-                <div class="tray-item"><span class="tick"><svg class="icon" style="width: 10px; height: 10px; stroke-width: 3"><use href="#i-check" /></svg></span><span style="color: var(--body-strong)">I prefer short answers.</span></div>
-              </div>
-              <div class="tray-preview" data-preview>
-                <div class="tp-label">Your message</div>
-                <div class="tp-box">
-                  <div class="tp-ctx" data-ctx><div class="tp-line">I’m vegetarian.</div><div class="tp-line">I cook for a family of four.</div></div>
-                  <div class="tp-draft">Plan a week of easy dinners for us.</div>
-                </div>
-              </div>
-              <div class="tray-foot"><span data-hint></span><span class="mini-btn mini-ghost">Copy</span><span class="mini-btn" data-btn>Add 2 to message</span></div>
+          <div class="browser" data-anim="hero">
+            <div class="browser-bar">
+              <span class="lights"><i></i><i></i><i></i></span>
+              <span class="browser-url">
+                <svg class="bot-logo" data-logo="chatgpt" width="14" height="14"><use href="#logo-chatgpt" /></svg>
+                <img class="bot-logo" data-logo="claude" src="/logos/claude.svg" width="14" height="14" alt="" hidden />
+                <img class="bot-logo" data-logo="gemini" src="/logos/gemini.png" width="14" height="14" alt="" hidden />
+                <span data-host>chatgpt.com</span>
+              </span>
             </div>
-            <div class="composer">
-              <span>Plan a week of easy dinners for us.</span>
-              <span class="send"><svg class="icon" style="width: 14px; height: 14px"><use href="#i-arrow-up" /></svg></span>
+            <div class="hero-chat">
+              <div class="bubble">What can I make with a can of chickpeas?</div>
+              <div class="reply">A quick chickpea curry, or roast them with lemon and paprika for a crunchy snack.</div>
+              <div class="hero-row">
+                <span class="flash" data-flash hidden>Added 2 memories</span>
+                <span class="fit-chip" data-fit>
+                  <span class="fit-count"><svg class="icon"><use href="#i-sparkles" /></svg>2 fit</span>
+                  <span class="fit-add" data-add><svg class="icon"><use href="#i-plus" /></svg>Add</span>
+                  <span class="fit-x"><svg class="icon"><use href="#i-x" /></svg></span>
+                </span>
+                <span class="pill"><img class="logo-mark" src="/logo.svg" width="16" height="16" alt="" />Memory</span>
+              </div>
+              <div class="composer hero-composer">
+                <div class="hero-msg">
+                  <div class="hero-card-slot" data-slot>
+                    <div>
+                    <div class="hero-card">
+                      <div class="hc-head">
+                        <img class="logo-mark" src="/logo.svg" width="15" height="15" alt="" />
+                        <span class="hc-title">Adding 2 memories from OmniMemory</span>
+                        <span class="hc-show"><svg class="icon"><use href="#i-eye" /></svg>Show</span>
+                      </div>
+                      <div class="hc-line">I’m vegetarian.</div>
+                      <div class="hc-line">I cook for a family of four.</div>
+                    </div>
+                    </div>
+                  </div>
+                  <div class="hero-draft" data-type>Plan a week of easy dinners for us.</div>
+                </div>
+                <span class="send"><svg class="icon" style="width: 15px; height: 15px"><use href="#i-arrow-up" /></svg></span>
+              </div>
             </div>
           </div>
         </div>

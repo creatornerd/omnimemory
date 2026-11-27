@@ -142,6 +142,9 @@ export function ContextCards({ adapter }: { adapter: SiteAdapter }) {
         const inPlace = block.inFlow ? block.home.firstChild === host : host.parentNode === block.home;
         if (!inPlace) {
           host.style.position = block.inFlow ? 'relative' : 'absolute';
+          // Above anything that holds the text with a z-index of its own. Last
+          // in its box, the card wins a tie; first (in the flow), it needs one more.
+          host.style.zIndex = block.lift === null ? '' : String(block.lift + (block.inFlow ? 1 : 0));
           if (block.inFlow) block.home.insertBefore(host, block.home.firstChild);
           else block.home.appendChild(host);
         }
@@ -293,7 +296,7 @@ export function ContextCards({ adapter }: { adapter: SiteAdapter }) {
               <button
                 type="button"
                 className="om-veil-hide"
-                style={{ top: cutTop + 2 }}
+                style={{ bottom: cutBottom + 2 }}
                 title="Show the card again"
                 onPointerDown={keepFocus}
                 onMouseDown={keepFocus}
