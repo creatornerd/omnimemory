@@ -1,0 +1,133 @@
+/*
+ * The card drawn over OmniMemory's own text in the message box and in sent
+ * messages. Each card sits in its own closed shadow root placed next to that
+ * text in the page, so it scrolls with it. The page's text is untouched: the
+ * card only covers it, in the page's own background colour.
+ */
+
+:host {
+  all: initial;
+}
+
+.om-veil {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  padding: 2px 0;
+  background: var(--under);
+  pointer-events: auto;
+  font: 13px/18px ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--v-ink);
+  -webkit-font-smoothing: antialiased;
+  text-align: left;
+  letter-spacing: normal;
+}
+
+.om-veil *,
+.om-veil *::before,
+.om-veil *::after {
+  box-sizing: border-box;
+}
+
+.om-veil.om-veil-open {
+  background: none;
+  pointer-events: none;
+}
+
+/* As wide as what it says, never wider than the text it covers. */
+.om-veil .om-veil-card {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: fit-content;
+  min-width: min(100%, 300px);
+  max-width: 100%;
+  max-height: 100%;
+  padding: 5px 10px 6px;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--v-line);
+  background: color-mix(in srgb, var(--v-brand) 7%, var(--under));
+  color: var(--v-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.om-veil .om-veil-card:hover {
+  background: color-mix(in srgb, var(--v-brand) 11%, var(--under));
+}
+
+.om-veil .om-veil-card:focus-visible {
+  outline: 2px solid var(--v-brand);
+  outline-offset: -2px;
+}
+
+.om-veil-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 20px;
+}
+
+.om-veil-title {
+  flex: none;
+  font-weight: 550;
+}
+
+.om-veil-inline,
+.om-veil-line {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--v-ink-2);
+}
+
+.om-veil-inline {
+  flex: 1 1 auto;
+}
+
+.om-veil-line {
+  display: block;
+  padding-left: 23px;
+}
+
+.om-veil-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: 12px;
+  color: var(--v-brand);
+}
+
+.om-veil .om-veil-hide {
+  all: unset;
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--v-line);
+  background: var(--under);
+  color: var(--v-brand);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.om-veil .om-veil-hide:focus-visible {
+  outline: 2px solid var(--v-brand);
+  outline-offset: 1px;
+}

@@ -1,40 +1,88 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import type { SiteAdapter } from '../adapters';
 import { Mark } from './Mark';
-import { findBlocks, isDark, type Box, type ContextBlock } from './veil';
+import { findBlocks, intersect, isDark, type Box, type ContextBlock } from './veil';
+import styles from './veil.css?inline';
 
 /** How often to look for blocks while the page is changing. */
 const SCAN_MS = 700;
+export const VEIL_TAG = 'omnimemory-veil';
+
+/** Events from a card that the page shouldn't act on. */
+const KEPT_IN = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'keydown', 'keyup'];
+
+/** A card's place in the page: an empty box at the top-left of its home. */
+interface Slot {
+  host: HTMLElement;
+  mount: HTMLElement;
+}
 
 interface Placed {
   key: string;
   kind: ContextBlock['kind'];
   memories: string[];
   background: string;
-  box: Box;
-  clip: Box;
+  mount: HTMLElement;
+  /** Relative to the slot, which moves with the text. */
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+  /** How much is cut off at the top and bottom by boxes the slot is outside of. */
+  cutTop: number;
+  cutBottom: number;
   editing: boolean;
 }
 
-const sameBox = (a: Box, b: Box) =>
-  Math.round(a.top) === Math.round(b.top) &&
-  Math.round(a.left) === Math.round(b.left) &&
-  Math.round(a.right) === Math.round(b.right) &&
-  Math.round(a.bottom) === Math.round(b.bottom);
+let shared: CSSStyleSheet | null | undefined;
+
+function makeSlot(): Slot {
+  const host = document.createElement(VEIL_TAG);
+  host.style.cssText =
+    'all: initial; display: block; position: absolute; top: 0; left: 0; width: 0; height: 0; margin: 0; padding: 0; border: 0;';
+  // Closed, like the panel: page scripts can't read the memories on the card.
+  const shadow = host.attachShadow({ mode: 'closed' });
+  try {
+    if (shared === undefined) {
+      shared = new CSSStyleSheet();
+      shared.replaceSync(styles);
+    }
+    shadow.adoptedStyleSheets = [shared as CSSStyleSheet];
+  } catch {
+    shared = null;
+    const style = document.createElement('style');
+    style.textContent = styles;
+    shadow.appendChild(style);
+  }
+  const mount = document.createElement('div');
+  shadow.appendChild(mount);
+  for (const type of KEPT_IN) host.addEventListener(type, (event) => event.stopPropagation());
+  return { host, mount };
+}
+
+const near = (a: number, b: number) => Math.round(a) === Math.round(b);
 
 function samePlaced(a: Placed[], b: Placed[]): boolean {
   return (
     a.length === b.length &&
-    a.every(
-      (item, i) =>
-        item.key === b[i].key &&
-        item.editing === b[i].editing &&
-        item.background === b[i].background &&
-        item.memories.join('\n') === b[i].memories.join('\n') &&
-        sameBox(item.box, b[i].box) &&
-        sameBox(item.clip, b[i].clip),
-    )
+    a.every((item, i) => {
+      const other = b[i];
+      return (
+        item.key === other.key &&
+        item.mount === other.mount &&
+        item.editing === other.editing &&
+        item.background === other.background &&
+        item.memories.join('\n') === other.memories.join('\n') &&
+        near(item.top, other.top) &&
+        near(item.left, other.left) &&
+        near(item.width, other.width) &&
+        near(item.height, other.height) &&
+        near(item.cutTop, other.cutTop) &&
+        near(item.cutBottom, other.cutBottom)
+      );
+    })
   );
 }
 
@@ -42,22 +90,38 @@ function samePlaced(a: Placed[], b: Placed[]): boolean {
 function palette(background: string): CSSProperties {
   const dark = isDark(background);
   return {
-    '--under': background || 'var(--bg)',
+    '--under': background || (dark ? '#1d1d1c' : '#ffffff'),
     '--v-ink': dark ? '#ecece9' : '#1b1b19',
     '--v-ink-2': dark ? '#a9a8a2' : '#6a6964',
     '--v-brand': dark ? '#8fa3f5' : '#3b5bdb',
     '--v-line': dark ? 'rgb(255 255 255 / 0.14)' : 'rgb(0 0 0 / 0.12)',
+    // For the logo.
+    '--brand': dark ? '#8fa3f5' : '#3b5bdb',
+    '--logo-bg': dark ? '#fafaf8' : '#1b1b19',
+    '--logo-ring': dark ? '#1b1b19' : '#fafaf8',
   } as CSSProperties;
 }
+
+const EVERYWHERE: Box = {
+  top: -Infinity,
+  left: -Infinity,
+  right: Infinity,
+  bottom: Infinity,
+};
 
 /**
  * Draws a tidy card over each OmniMemory context block, in the message box
  * and in sent messages. Only what you see changes: the chatbot still gets
  * the full text. "Show" reveals the text; putting the caret inside the
  * block (to edit it) does too.
+ *
+ * Each card lives next to its text in the page (in the same positioned box),
+ * so the browser scrolls and clips it along with the text. It only needs
+ * measuring again when the text itself moves within that box.
  */
 export function ContextCards({ adapter }: { adapter: SiteAdapter }) {
   const blocks = useRef<ContextBlock[]>([]);
+  const slots = useRef(new Map<string, Slot>());
   const [placed, setPlaced] = useState<Placed[]>([]);
   const [shown, setShown] = useState<Set<string>>(new Set());
 
@@ -65,20 +129,53 @@ export function ContextCards({ adapter }: { adapter: SiteAdapter }) {
     let frame = 0;
     let dirty = true;
     let typing: ReturnType<typeof setTimeout> | undefined;
+    const homes = slots.current;
 
     const measure = () => {
       frame = 0;
       const next: Placed[] = [];
       for (const block of blocks.current) {
-        const box = block.measure();
-        if (!box) continue;
+        const slot = homes.get(block.key);
+        if (!slot || !block.home.isConnected) continue;
+        // First time, or the site redrew the box the card was in.
+        const { host } = slot;
+        const inPlace = block.inFlow ? block.home.firstChild === host : host.parentNode === block.home;
+        if (!inPlace) {
+          host.style.position = block.inFlow ? 'relative' : 'absolute';
+          if (block.inFlow) block.home.insertBefore(host, block.home.firstChild);
+          else block.home.appendChild(host);
+        }
+        const raw = block.measure();
+        if (!raw) continue;
+
+        // Keep the card's sides inside everything that cuts off the text, so
+        // its border is never sliced. Top and bottom are cut where the text is.
+        let sides = EVERYWHERE;
+        let cut = EVERYWHERE;
+        for (const el of block.clippers) {
+          if (!el.isConnected) continue;
+          const rect = el.getBoundingClientRect();
+          sides = intersect(sides, rect);
+          // Boxes the card is inside already cut it off; only the others need doing by hand.
+          if (!el.contains(host)) cut = intersect(cut, rect);
+        }
+        const left = Math.max(raw.left, sides.left);
+        const right = Math.min(raw.right, sides.right);
+        if (right - left < 24) continue;
+
+        const origin = slot.host.getBoundingClientRect();
         next.push({
           key: block.key,
           kind: block.kind,
           memories: block.memories,
           background: block.background,
-          box,
-          clip: block.clip(),
+          mount: slot.mount,
+          top: raw.top - origin.top,
+          left: left - origin.left,
+          width: right - left,
+          height: raw.bottom - raw.top,
+          cutTop: Math.max(0, cut.top - raw.top),
+          cutBottom: Math.max(0, raw.bottom - cut.bottom),
           editing: block.editing(),
         });
       }
@@ -91,14 +188,31 @@ export function ContextCards({ adapter }: { adapter: SiteAdapter }) {
       if (!dirty && !force) return schedule();
       dirty = false;
       blocks.current = findBlocks(adapter);
+      const keys = new Set<string>();
+      for (const block of blocks.current) {
+        keys.add(block.key);
+        if (!homes.has(block.key)) homes.set(block.key, makeSlot());
+      }
+      for (const [key, slot] of homes) {
+        if (keys.has(key)) continue;
+        slot.host.remove();
+        homes.delete(key);
+      }
       schedule();
     };
 
     // Only search the page again once something on it has changed.
-    const observer = new MutationObserver(() => {
+    const observer = new MutationObserver((records) => {
+      // Our own cards going in or out don't count.
+      const ours = (node: Node) => node.nodeName.toLowerCase() === VEIL_TAG;
+      if (records.every((r) => r.type === 'childList' && [...r.addedNodes, ...r.removedNodes].every(ours))) return;
       dirty = true;
     });
-    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
     const onInput = () => {
       clearTimeout(typing);
       typing = setTimeout(() => scan(true), 120);
@@ -107,7 +221,12 @@ export function ContextCards({ adapter }: { adapter: SiteAdapter }) {
 
     scan(true);
     const timer = setInterval(() => scan(), SCAN_MS);
-    window.addEventListener('scroll', schedule, { capture: true, passive: true });
+    // Cards scroll with their text on their own; this only catches a message
+    // box scrolling inside itself, and the rare card that can't sit with its text.
+    window.addEventListener('scroll', schedule, {
+      capture: true,
+      passive: true,
+    });
     window.addEventListener('resize', schedule);
     document.addEventListener('input', onInput, true);
     document.addEventListener('selectionchange', schedule);
@@ -120,6 +239,8 @@ export function ContextCards({ adapter }: { adapter: SiteAdapter }) {
       window.removeEventListener('resize', schedule);
       document.removeEventListener('input', onInput, true);
       document.removeEventListener('selectionchange', schedule);
+      for (const slot of homes.values()) slot.host.remove();
+      homes.clear();
     };
   }, [adapter]);
 
@@ -140,61 +261,63 @@ export function ContextCards({ adapter }: { adapter: SiteAdapter }) {
       return next;
     });
 
+  // Keep the caret in the message box when a card is clicked.
+  const keepFocus = (event: { preventDefault(): void }) => event.preventDefault();
+
   return (
     <>
       {placed.map((item) => {
-        const { box, clip } = item;
-        const width = box.right - box.left;
-        const height = box.bottom - box.top;
-        const inset = {
-          top: Math.max(0, clip.top - box.top),
-          right: Math.max(0, box.right - clip.right),
-          bottom: Math.max(0, box.bottom - clip.bottom),
-          left: Math.max(0, clip.left - box.left),
-        };
-        if (inset.top + inset.bottom >= height - 2 || inset.left + inset.right >= width - 2) return null;
-        if (item.editing) return null;
+        const { height, cutTop, cutBottom } = item;
+        // The part of the block that can be seen; the card is drawn whole inside it.
+        const visible = height - cutTop - cutBottom;
+        if (visible < 14 || item.editing) return null;
 
         const n = item.memories.length;
         const count = n === 1 ? '1 memory' : `${n} memories`;
         const title = item.kind === 'draft' ? `Adding ${count} from OmniMemory` : `${count} shared from OmniMemory`;
         const style: CSSProperties = {
           ...palette(item.background),
-          top: box.top,
-          left: box.left,
-          width,
+          top: item.top,
+          left: item.left,
+          width: item.width,
           height,
-          clipPath: `inset(${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px)`,
+          paddingTop: cutTop + 2,
+          paddingBottom: cutBottom + 2,
+          clipPath: cutTop || cutBottom ? `inset(${cutTop}px -4px ${cutBottom}px -4px)` : undefined,
         };
 
         if (shown.has(item.key)) {
           // The text is showing; a small button puts the card back.
-          return (
-            <div key={item.key} className="om-veil om-veil-open" style={style}>
+          return createPortal(
+            <div className="om-veil om-veil-open" style={style}>
               <button
                 type="button"
                 className="om-veil-hide"
+                style={{ top: cutTop + 2 }}
                 title="Show the card again"
-                onPointerDown={(event) => event.preventDefault()}
+                onPointerDown={keepFocus}
+                onMouseDown={keepFocus}
                 onClick={() => toggle(item.key)}
               >
                 <EyeOff size={12} aria-hidden="true" /> Hide
               </button>
-            </div>
+            </div>,
+            item.mount,
+            item.key,
           );
         }
 
-        const lines = Math.max(0, Math.floor((height - 34) / 18));
+        // Header row 20px, each memory 19px, padding and border 15px.
+        const lines = Math.max(0, Math.floor((visible - 4 - 35) / 19));
         const listed = item.memories.slice(0, lines);
         const more = n - listed.length;
-        return (
-          <div key={item.key} className="om-veil" style={style}>
+        return createPortal(
+          <div className="om-veil" style={style} onPointerDown={keepFocus} onMouseDown={keepFocus}>
             <button
               type="button"
               className="om-veil-card"
               aria-label={`${title}: ${item.memories.join('; ')}. Show the full text.`}
               title="The chatbot gets the full text. Click to see it."
-              onPointerDown={(event) => event.preventDefault()}
               onClick={() => toggle(item.key)}
             >
               <span className="om-veil-head">
@@ -211,7 +334,9 @@ export function ContextCards({ adapter }: { adapter: SiteAdapter }) {
                 </span>
               ))}
             </button>
-          </div>
+          </div>,
+          item.mount,
+          item.key,
         );
       })}
     </>

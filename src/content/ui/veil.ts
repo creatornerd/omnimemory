@@ -6,7 +6,8 @@ import { isTextControl } from '../insert';
  * Finding OmniMemory's context blocks on the page (in the message box and in
  * messages already sent) and where they are on screen, so a tidy card can be
  * drawn over them. The page's own text is never changed: the chatbot still
- * gets the full block.
+ * gets the full block. Each card is placed inside the same positioned box as
+ * its text, so it scrolls with the text instead of chasing it.
  */
 
 /** Enough of the header to recognise it, even if a site reformats the rest. */
@@ -31,8 +32,16 @@ export interface ContextBlock {
   background: string;
   /** Where the block is on screen now; null once it's gone. */
   measure(): Box | null;
-  /** The part of the screen it can be seen in (scrolling boxes, the viewport). */
-  clip(): Box;
+  /** Where to put the card, so it moves with the text. */
+  home: Element;
+  /**
+   * Put the card first inside `home`, taking no room, rather than last and
+   * positioned against it: for text with no positioned box between it and
+   * the area it scrolls in.
+   */
+  inFlow: boolean;
+  /** Boxes that cut off the text (scrolling areas and the like), innermost first. */
+  clippers: Element[];
   /** The caret is inside the block, so the user is editing it. */
   editing(): boolean;
 }
@@ -51,7 +60,7 @@ export function memoriesIn(text: string): string[] {
     .filter(Boolean);
 }
 
-function intersect(a: Box, b: Box): Box {
+export function intersect(a: Box, b: Box): Box {
   return {
     top: Math.max(a.top, b.top),
     left: Math.max(a.left, b.left),
@@ -59,8 +68,6 @@ function intersect(a: Box, b: Box): Box {
     bottom: Math.min(a.bottom, b.bottom),
   };
 }
-
-const viewport = (): Box => ({ top: 0, left: 0, right: window.innerWidth, bottom: window.innerHeight });
 
 /** Ancestors that cut off what's inside them (scrolling areas and the like). */
 function clippers(el: Element): Element[] {
@@ -72,14 +79,43 @@ function clippers(el: Element): Element[] {
   return found;
 }
 
-function visibleArea(elements: Element[]): Box {
-  let box = viewport();
-  for (const el of elements) {
-    if (!el.isConnected) continue;
-    const rect = el.getBoundingClientRect();
-    box = intersect(box, rect);
+/** Boxes that absolutely positioned children are placed against. */
+function positions(el: Element): boolean {
+  const style = getComputedStyle(el);
+  return (
+    style.position !== 'static' ||
+    style.transform !== 'none' ||
+    style.filter !== 'none' ||
+    style.perspective !== 'none' ||
+    /layout|paint|strict|content/.test(style.contain) ||
+    /transform|filter|perspective/.test(style.willChange)
+  );
+}
+
+const scrolls = (style: CSSStyleDeclaration) => /auto|scroll|hidden/.test(style.overflowX + style.overflowY);
+
+/**
+ * The card's home, so the card moves (and is cut off) exactly as the text
+ * does: the nearest positioned box around the text, if it's inside the area
+ * the text scrolls in. Otherwise the nearest plain block around the text,
+ * where the card goes in first, taking no room. Never inside an editable
+ * area, where the editor would take the card for text.
+ */
+function homeFor(el: Element, avoid: Element | null): { home: Element; inFlow: boolean } {
+  let block: Element | null = null;
+  let current: Element | null = avoid?.contains(el) ? avoid.parentElement : el;
+  for (
+    ;
+    current && current !== document.body && current !== document.documentElement;
+    current = current.parentElement
+  ) {
+    if (current instanceof HTMLElement && current.isContentEditable) continue;
+    const style = getComputedStyle(current);
+    if (positions(current)) return { home: current, inFlow: false };
+    if (!block && !avoid && /^(block|flow-root|list-item)$/.test(style.display)) block = current;
+    if (scrolls(style) && block) return { home: block, inFlow: true };
   }
-  return box;
+  return { home: document.body, inFlow: false };
 }
 
 function parseColor(value: string): [number, number, number, number] | null {
@@ -164,16 +200,18 @@ function rangeBlock(
   range: Range,
   memories: string[],
   editing: () => boolean,
-  cutAt: () => number | null,
-): ContextBlock {
+  composer: Element | null,
+): ContextBlock | null {
   const container = range.commonAncestorContainer;
   const element = container instanceof Element ? container : container.parentElement;
-  const cut = element ? clippers(element) : [];
+  if (!element) return null;
   return {
     key,
     kind,
     memories,
     background: backgroundOf(element),
+    ...homeFor(element, kind === 'draft' ? composer : null),
+    clippers: clippers(element),
     measure() {
       if (!range.startContainer.isConnected || !range.endContainer.isConnected || !element) return null;
       const text = range.getBoundingClientRect();
@@ -183,12 +221,7 @@ function rangeBlock(
       const style = getComputedStyle(element);
       const left = Math.min(text.left, column.left + parseFloat(style.paddingLeft));
       const right = Math.max(text.right, column.right - parseFloat(style.paddingRight));
-      return { top: text.top - 1, bottom: text.bottom + 1, left: left - 2, right: right + 2 };
-    },
-    clip() {
-      const box = visibleArea(cut);
-      const limit = cutAt();
-      return limit === null ? box : { ...box, bottom: Math.min(box.bottom, limit) };
+      return { top: text.top - 1, bottom: text.bottom + 1, left, right };
     },
     editing,
   };
@@ -206,7 +239,12 @@ function textareaBlock(el: HTMLTextAreaElement | HTMLInputElement): ContextBlock
   const found = locate(el.value);
   if (!found) return null;
 
-  let cached: { width: number; value: string; top: number; bottom: number } | null = null;
+  let cached: {
+    width: number;
+    value: string;
+    top: number;
+    bottom: number;
+  } | null = null;
   const layout = () => {
     const width = el.clientWidth;
     const value = el.value;
@@ -216,9 +254,22 @@ function textareaBlock(el: HTMLTextAreaElement | HTMLInputElement): ContextBlock
     const style = getComputedStyle(el);
     const mirror = document.createElement('div');
     for (const prop of [
-      'boxSizing', 'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'lineHeight',
-      'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'textTransform', 'textIndent',
-      'tabSize', 'wordSpacing', 'wordBreak',
+      'boxSizing',
+      'fontFamily',
+      'fontSize',
+      'fontWeight',
+      'fontStyle',
+      'letterSpacing',
+      'lineHeight',
+      'paddingTop',
+      'paddingRight',
+      'paddingBottom',
+      'paddingLeft',
+      'textTransform',
+      'textIndent',
+      'tabSize',
+      'wordSpacing',
+      'wordBreak',
     ] as const) {
       mirror.style[prop] = style[prop];
     }
@@ -238,17 +289,23 @@ function textareaBlock(el: HTMLTextAreaElement | HTMLInputElement): ContextBlock
     last.textContent = '\u200b';
     mirror.append(value.slice(0, where[0]), first, value.slice(where[0], where[1]), last);
     document.body.appendChild(mirror);
-    cached = { width, value, top: first.offsetTop, bottom: last.offsetTop + last.offsetHeight };
+    cached = {
+      width,
+      value,
+      top: first.offsetTop,
+      bottom: last.offsetTop + last.offsetHeight,
+    };
     mirror.remove();
     return cached;
   };
 
-  const cut = clippers(el);
   return {
     key: 'draft',
     kind: 'draft',
     memories: memoriesIn(el.value.slice(found[0], found[1])),
     background: backgroundOf(el),
+    ...homeFor(el, el),
+    clippers: [el, ...clippers(el.parentElement ?? el)],
     measure() {
       if (!el.isConnected) return null;
       const lines = layout();
@@ -263,7 +320,6 @@ function textareaBlock(el: HTMLTextAreaElement | HTMLInputElement): ContextBlock
         right: rect.right - parseFloat(style.borderRightWidth),
       };
     },
-    clip: () => visibleArea([el, ...cut]),
     editing() {
       const where = locate(el.value);
       if (document.activeElement !== el || !where) return false;
@@ -283,42 +339,35 @@ export function findBlocks(adapter: SiteAdapter): ContextBlock[] {
     if (block) blocks.push(block);
   } else if (composer) {
     rangesIn(composer, composer, true).forEach(({ range, memories }, index) => {
-      blocks.push(
-        rangeBlock(
-          index === 0 ? 'draft' : `draft:${index}`,
-          'draft',
-          range,
-          memories,
-          () => {
-            const selection = window.getSelection();
-            const active = document.activeElement;
-            if (!selection?.focusNode || !active || !(active === composer || composer.contains(active))) return false;
-            try {
-              return range.isPointInRange(selection.focusNode, selection.focusOffset);
-            } catch {
-              return false;
-            }
-          },
-          () => null,
-        ),
+      const block = rangeBlock(
+        index === 0 ? 'draft' : `draft:${index}`,
+        'draft',
+        range,
+        memories,
+        () => {
+          const selection = window.getSelection();
+          const active = document.activeElement;
+          if (!selection?.focusNode || !active || !(active === composer || composer.contains(active))) return false;
+          try {
+            return range.isPointInRange(selection.focusNode, selection.focusOffset);
+          } catch {
+            return false;
+          }
+        },
+        composer,
       );
+      if (block) blocks.push(block);
     });
   }
 
   if (!document.body) return blocks;
-  // Sent messages scroll behind the message box on most sites; stop the card there.
-  const anchor = composer ? adapter.findAnchor(composer) : null;
   const seen = new Map<string, number>();
   for (const { range, memories } of rangesIn(document.body, composer, false)) {
     const id = memories.join('|').slice(0, 200);
     const n = seen.get(id) ?? 0;
     seen.set(id, n + 1);
-    blocks.push(
-      rangeBlock(`sent:${n}:${id}`, 'sent', range, memories, () => false, () => {
-        if (!anchor?.isConnected) return null;
-        return anchor.getBoundingClientRect().top - 4;
-      }),
-    );
+    const block = rangeBlock(`sent:${n}:${id}`, 'sent', range, memories, () => false, composer);
+    if (block) blocks.push(block);
   }
   return blocks;
 }

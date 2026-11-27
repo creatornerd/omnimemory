@@ -44,6 +44,12 @@ const MESSAGES: [role: 'user' | 'assistant', text: string][] = [
     'user',
     `${CONTEXT_HEADER}\n- I program VEX robots using PROS and LemLib.\n- I prefer short answers with code examples.\n${CONTEXT_FOOTER}\n\nShow me how to tune kD for the lateral controller.`,
   ],
+  [
+    'assistant',
+    'Start with kD at zero and raise it in small steps until the overshoot stops. Then nudge kP back up until the moves feel quick again. Write the values down after every change so you can step back if the robot starts to shake.',
+  ],
+  ['user', 'Thanks, that worked.'],
+  ['assistant', 'Glad to hear it. Tell me how the turns behave next.'],
 ];
 
 const chat = document.getElementById('chat')!;
@@ -56,6 +62,8 @@ for (const [role, text] of MESSAGES) {
     el = document.createElement('div');
     if (role === 'user') el.dataset.testid = 'user-message';
     else el.classList.add('font-claude-response');
+    // Positioned bubbles (for their hover buttons), as on many sites.
+    el.style.position = 'relative';
   } else {
     el = document.createElement(role === 'user' ? 'user-query' : 'model-response');
     el.style.display = 'block';
