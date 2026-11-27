@@ -3,6 +3,7 @@ import { CONTEXT_FOOTER, CONTEXT_HEADER } from '../../core/context';
 import { BLOCK_END, BLOCK_START } from '../../core/sync';
 import { MAX_CONTENT_LENGTH } from '../../core/types';
 import type { SiteAdapter } from '../adapters';
+import { ContextCards } from './ContextCards';
 import { FitBar } from './FitBar';
 import { Mark } from './Mark';
 import { Panel } from './Panel';
@@ -201,6 +202,7 @@ export function App({ adapter }: { adapter: SiteAdapter }) {
 
   return (
     <div className="om-root" data-theme={theme} ref={rootRef}>
+      <ContextCards adapter={adapter} />
       <button
         className="om-pill"
         style={{ left: placement.left, top: placement.top }}

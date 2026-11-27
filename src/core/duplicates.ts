@@ -123,28 +123,36 @@ export function findSimilar(content: string, existing: Memory[], excludeId?: str
   return matches;
 }
 
+/**
+ * Items that say the same thing, grouped in their original order (each group
+ * starts with its earliest item). Items with no repeat come back alone.
+ */
+export function groupRepeats<T>(items: T[], text: (item: T) => string): T[][] {
+  const parent = items.map((_, index) => index);
+  const find = (index: number): number => {
+    let root = index;
+    while (parent[root] !== root) root = parent[root];
+    parent[index] = root;
+    return root;
+  };
+  for (let i = 0; i < items.length; i += 1) {
+    for (let j = i + 1; j < items.length; j += 1) {
+      if (classify(text(items[i]), text(items[j]))?.kind !== 'duplicate') continue;
+      const [a, b] = [find(i), find(j)];
+      // The earlier item stays the root, so each group keeps the list's order.
+      if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
+    }
+  }
+  const groups = new Map<number, T[]>();
+  items.forEach((item, index) => {
+    const root = find(index);
+    groups.set(root, [...(groups.get(root) ?? []), item]);
+  });
+  return [...groups.values()];
+}
+
 /** Groups of memories that duplicate one another, for the "review duplicates" view. */
 export function findDuplicateGroups(memories: Memory[]): Memory[][] {
   const live = memories.filter((memory) => memory.status !== 'deleted');
-  const parent = new Map<string, string>(live.map((memory) => [memory.id, memory.id]));
-  const find = (id: string): string => {
-    let root = id;
-    while (parent.get(root) !== root) root = parent.get(root)!;
-    parent.set(id, root);
-    return root;
-  };
-
-  for (let i = 0; i < live.length; i += 1) {
-    for (let j = i + 1; j < live.length; j += 1) {
-      const result = classify(live[i].content, live[j].content);
-      if (result?.kind === 'duplicate') parent.set(find(live[i].id), find(live[j].id));
-    }
-  }
-
-  const groups = new Map<string, Memory[]>();
-  for (const memory of live) {
-    const root = find(memory.id);
-    groups.set(root, [...(groups.get(root) ?? []), memory]);
-  }
-  return [...groups.values()].filter((group) => group.length > 1);
+  return groupRepeats(live, (memory) => memory.content).filter((group) => group.length > 1);
 }

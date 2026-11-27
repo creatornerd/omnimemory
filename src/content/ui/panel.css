@@ -242,6 +242,119 @@
   }
 }
 
+/* ── Cards over context blocks ───────────────────────────────────────── */
+/*
+ * Drawn over OmniMemory's own text in the message box and in sent messages.
+ * The page's text is untouched; the card only covers it, in the page's own
+ * background colour.
+ */
+
+.om-veil {
+  position: fixed;
+  z-index: 2147482990;
+  box-sizing: border-box;
+  padding: 2px 0;
+  background: var(--under);
+}
+
+.om-veil.om-veil-open {
+  background: none;
+  pointer-events: none;
+}
+
+.om-veil .om-veil-card {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 6px 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--v-line);
+  background: color-mix(in srgb, var(--v-brand) 7%, var(--under));
+  color: var(--v-ink);
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.om-veil .om-veil-card:hover {
+  background: color-mix(in srgb, var(--v-brand) 11%, var(--under));
+}
+
+.om-veil .om-veil-card:focus-visible {
+  outline: 2px solid var(--v-brand);
+  outline-offset: -2px;
+}
+
+.om-veil-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 20px;
+}
+
+.om-veil-title {
+  flex: none;
+  font-weight: 550;
+}
+
+.om-veil-inline,
+.om-veil-line {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--v-ink-2);
+}
+
+.om-veil-inline {
+  flex: 1 1 auto;
+}
+
+.om-veil-line {
+  display: block;
+  padding-left: 23px;
+}
+
+.om-veil-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--v-brand);
+}
+
+.om-veil .om-veil-hide {
+  all: unset;
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--v-line);
+  background: var(--under);
+  color: var(--v-brand);
+  font-size: 12px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.om-veil .om-veil-hide:focus-visible {
+  outline: 2px solid var(--v-brand);
+  outline-offset: 1px;
+}
+
 /* ── Panel ────────────────────────────────────────────────────────────── */
 
 .om-panel {

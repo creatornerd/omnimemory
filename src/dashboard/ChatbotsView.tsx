@@ -5,6 +5,7 @@ import {
   BLOCK_LIMITS,
   SYNC_MODES,
   SYNC_TARGETS,
+  groupRepeats,
   pendingChanges,
   renderBlock,
   syncBlocked,
@@ -62,14 +63,94 @@ export function StatusLine({ site, state, store }: { site: SiteId; state: SiteSy
   return <Badge tone="warn">Not synced yet</Badge>;
 }
 
+/** One row of what a chatbot remembers, with the badge saying how OmniMemory is involved. */
+function EntryRow({ site, entry, badge, children }: { site: SiteId; entry: RemoteEntry; badge: 'linked' | 'added' | null; children?: ReactNode }) {
+  return (
+    <li className="px-3 py-2">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          {entry.title && <p className="text-xs font-medium">{entry.title}</p>}
+          <p className="text-[13px] leading-relaxed whitespace-pre-wrap text-ink-2">{entry.text}</p>
+        </div>
+        {badge === 'linked' && (
+          <span title={`${SITES[site].label} had this first. OmniMemory keeps it up to date and asks before removing it.`}>
+            <Badge>
+              <Link2 size={11} className="mr-0.5" /> Linked
+            </Badge>
+          </span>
+        )}
+        {badge === 'added' && (
+          <span title="OmniMemory added this">
+            <Badge tone="ok">
+              <Check size={11} className="mr-0.5" /> Added by OmniMemory
+            </Badge>
+          </span>
+        )}
+      </div>
+      {children}
+    </li>
+  );
+}
+
+/**
+ * Entries that say the same thing as one shown above them, folded away.
+ * Display only: nothing is changed on the chatbot.
+ */
+function Repeats({ entries }: { entries: RemoteEntry[] }) {
+  const [open, setOpen] = useState(false);
+  const label = entries.length === 1 ? '1 entry that says the same' : `${entries.length} entries that say the same`;
+  return (
+    <div className="mt-1">
+      <button
+        type="button"
+        className="inline-flex items-center gap-1 rounded text-xs text-ink-3 hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <ChevronRight size={12} className={open ? 'rotate-90 transition-transform' : 'transition-transform'} />
+        {open ? 'Hide' : 'Show'} {label}
+      </button>
+      {open && (
+        <ul className="mt-1.5 space-y-1.5 border-l-2 border-line pl-3">
+          {entries.map((entry) => (
+            <li key={entry.id} className="text-[12.5px] leading-relaxed whitespace-pre-wrap text-ink-3">
+              {entry.title && <span className="font-medium">{entry.title}: </span>}
+              {entry.text}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function EntryList({ site, entries, links, store }: { site: SiteId; entries: RemoteEntry[]; links: SyncLink[]; store: Store }) {
   const libraryIds = useMemo(() => new Set(store.library.map((memory) => memory.id)), [store.library]);
   const ownedBy = useMemo(() => new Map(links.map((link) => [link.memoryId, link.owned])), [links]);
+  const badge = useCallback(
+    (entry: RemoteEntry): 'linked' | 'added' | null => {
+      if (entry.memoryId === undefined || !libraryIds.has(entry.memoryId)) return null;
+      return ownedBy.get(entry.memoryId) === false ? 'linked' : 'added';
+    },
+    [libraryIds, ownedBy],
+  );
+  // Per section, entries that repeat one another are shown once. Ones
+  // OmniMemory manages are never folded away.
   const groups = useMemo(() => {
     const map = new Map<string, RemoteEntry[]>();
     for (const entry of entries) map.set(entry.group, [...(map.get(entry.group) ?? []), entry]);
-    return [...map.entries()];
-  }, [entries]);
+    return [...map.entries()].map(([group, items]) => {
+      const rows: { entry: RemoteEntry; repeats: RemoteEntry[] }[] = [];
+      for (const similar of groupRepeats(items, (entry) => `${entry.title ?? ''} ${entry.text}`)) {
+        const managed = similar.filter((entry) => badge(entry) !== null);
+        const shown = managed.length > 0 ? managed : [similar[0]];
+        const folded = similar.filter((entry) => !shown.includes(entry));
+        shown.forEach((entry, index) => rows.push({ entry, repeats: index === shown.length - 1 ? folded : [] }));
+      }
+      return [group, rows] as const;
+    });
+  }, [entries, badge]);
+  const foldedCount = groups.reduce((sum, [, rows]) => sum + rows.reduce((n, row) => n + row.repeats.length, 0), 0);
 
   if (entries.length === 0) {
     return <p className="py-3 text-xs text-ink-3">{SITES[site].label} doesn’t have anything saved yet.</p>;
@@ -77,35 +158,21 @@ function EntryList({ site, entries, links, store }: { site: SiteId; entries: Rem
 
   return (
     <div className="space-y-4">
-      {groups.map(([group, items]) => (
+      {foldedCount > 0 && (
+        <p className="text-xs leading-relaxed text-ink-3">
+          {foldedCount === 1 ? '1 entry repeats' : `${foldedCount} entries repeat`} what another says, so{' '}
+          {foldedCount === 1 ? 'it’s' : 'they’re'} folded under it. Nothing is changed on {SITES[site].label}.
+        </p>
+      )}
+      {groups.map(([group, rows]) => (
         <div key={group}>
           <h4 className="mb-1.5 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">{group}</h4>
           <ul className="divide-y divide-line rounded-lg border border-line">
-            {items.map((entry) => {
-              const fromOmni = entry.memoryId !== undefined && libraryIds.has(entry.memoryId);
-              return (
-                <li key={entry.id} className="flex items-start gap-3 px-3 py-2">
-                  <div className="min-w-0 flex-1">
-                    {entry.title && <p className="text-xs font-medium">{entry.title}</p>}
-                    <p className="text-[13px] leading-relaxed whitespace-pre-wrap text-ink-2">{entry.text}</p>
-                  </div>
-                  {fromOmni &&
-                    (ownedBy.get(entry.memoryId as string) === false ? (
-                      <span title={`${SITES[site].label} had this first. OmniMemory keeps it up to date and asks before removing it.`}>
-                        <Badge>
-                          <Link2 size={11} className="mr-0.5" /> Linked
-                        </Badge>
-                      </span>
-                    ) : (
-                      <span title="OmniMemory added this">
-                        <Badge tone="ok">
-                          <Check size={11} className="mr-0.5" /> Added by OmniMemory
-                        </Badge>
-                      </span>
-                    ))}
-                </li>
-              );
-            })}
+            {rows.map(({ entry, repeats }) => (
+              <EntryRow key={entry.id} site={site} entry={entry} badge={badge(entry)}>
+                {repeats.length > 0 && <Repeats entries={repeats} />}
+              </EntryRow>
+            ))}
           </ul>
         </div>
       ))}
