@@ -169,6 +169,99 @@
       };
     },
 
+    // The dashboard's Home page when a memory is saved on a chatbot (here, on
+    // Gemini): it appears at the top of Recently used, every count and chart
+    // updates, each synced chatbot shows the change waiting, then sync writes
+    // it and the chatbot is in sync again, using a few more characters.
+    dash: function (root) {
+      var fresh = root.querySelector('[data-new]');
+      var old = root.querySelector('[data-old]');
+      var totals = root.querySelectorAll('[data-total], [data-total-nav]');
+      var bots = Array.prototype.slice.call(root.querySelectorAll('[data-bot]'));
+      var cats = root.querySelectorAll('.dash-cat');
+      var segs = root.querySelectorAll('.dash-stack span');
+      var legend = root.querySelectorAll('.dash-legend-item');
+      function counts(which) {
+        var key = which === 'a' ? 'data-a' : 'data-b';
+        totals.forEach(function (el) { el.textContent = which === 'a' ? '8' : '7'; });
+        var max = 1;
+        cats.forEach(function (cat) { max = Math.max(max, Number(cat.getAttribute(key))); });
+        cats.forEach(function (cat) {
+          var n = Number(cat.getAttribute(key));
+          cat.querySelector('[data-num]').textContent = n;
+          cat.querySelector('[data-fill]').style.width = (n / max) * 100 + '%';
+        });
+        var total = 0;
+        segs.forEach(function (seg) { total += Number(seg.getAttribute(key)); });
+        segs.forEach(function (seg) { seg.style.width = (Number(seg.getAttribute(key)) / total) * 100 + '%'; });
+        legend.forEach(function (item) { item.querySelector('[data-num]').textContent = item.getAttribute(key); });
+        bots.forEach(function (bot) {
+          var shared = bot.querySelector('[data-shared]');
+          shared.textContent = shared.getAttribute(key);
+        });
+      }
+      // What each chatbot's own memory holds: only changes once sync writes.
+      function written(bot, which) {
+        var key = which === 'a' ? 'data-a' : 'data-b';
+        var used = bot.querySelector('[data-used]');
+        var fill = bot.querySelector('[data-fill]');
+        if (used) used.textContent = used.getAttribute(key);
+        if (fill) fill.style.width = fill.getAttribute(key) + '%';
+      }
+      function badge(bot, kind, text) {
+        var el = bot.querySelector('[data-badge]');
+        el.className = 'badge badge-' + kind;
+        el.textContent = text;
+      }
+      return {
+        threshold: 0.3,
+        reset: function () {
+          // Jump back to the start without animating; only the save moves.
+          root.classList.add('dash-still');
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () { root.classList.remove('dash-still'); });
+          });
+          fresh.classList.add('closed');
+          fresh.classList.remove('fresh');
+          show(old, true);
+          counts('b');
+          bots.forEach(function (bot) {
+            written(bot, 'b');
+            badge(bot, 'ok', 'In sync · 2h ago');
+          });
+        },
+        steps: function () {
+          var list = [
+            [1500, function () {
+              fresh.classList.remove('closed');
+              fresh.classList.add('fresh');
+              show(old, false);
+              counts('a');
+              bots.forEach(function (bot) { badge(bot, 'warn', '1 change waiting'); });
+            }],
+          ];
+          bots.forEach(function (bot, index) {
+            list.push([index ? 550 : 1500, function () {
+              badge(bot, 'ok', 'In sync · just now');
+              written(bot, 'a');
+            }]);
+          });
+          list.push([1400, function () { fresh.classList.remove('fresh'); }]);
+          list.push([3600, function () {}]);
+          return list;
+        },
+        finish: function () {
+          fresh.classList.remove('closed', 'fresh');
+          show(old, false);
+          counts('a');
+          bots.forEach(function (bot) {
+            written(bot, 'a');
+            badge(bot, 'ok', 'In sync · just now');
+          });
+        },
+      };
+    },
+
     // What the extension does as you type: memories that fit show up as a
     // small chip by the Memory button; Add puts them in as a compact card,
     // right above what you typed. Each pass is on the next chatbot: the
@@ -261,7 +354,8 @@
         if (visible && !cancel && !(anim.once && played)) play();
         else if (!visible && cancel) stop();
       },
-      { threshold: 0.6 },
+      // Tall pictures (the dashboard on a phone) never get to 60% on screen.
+      { threshold: anim.threshold || 0.6 },
     ).observe(root);
   });
 })();
