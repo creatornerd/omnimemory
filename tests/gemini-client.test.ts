@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AI_MODEL, CHAT_MODEL, type GeminiRequest } from '../src/core/ai';
-import { AiError, generateJson } from '../src/shared/gemini';
+import { AiError, generateJson, resetModelLimits } from '../src/shared/gemini';
 
 const request: GeminiRequest = {
   systemInstruction: { parts: [{ text: 'x' }] },
@@ -48,6 +48,7 @@ async function run(model = AI_MODEL) {
 }
 
 afterEach(() => {
+  resetModelLimits();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -66,13 +67,24 @@ describe('talking to Gemini', () => {
     expect(models).toEqual([AI_MODEL, AI_MODEL, AI_MODEL, AI_MODEL, CHAT_MODEL]);
   });
 
-  it('doesn’t keep asking once the daily limit is used up', async () => {
-    const models = mockFetch(() => busy('GenerateRequestsPerDayPerProjectPerModel-FreeTier'));
+  it('doesn’t keep asking once both models’ daily limits are used up', async () => {
+    const perDay = () => busy('GenerateRequestsPerDayPerProjectPerModel-FreeTier', '3600s');
+    const models = mockFetch(perDay, perDay);
     const result = (await run()) as { error: AiError };
     expect(result.error).toBeInstanceOf(AiError);
     expect(result.error.retryable).toBe(false);
     expect(result.error.message).toMatch(/daily limit/);
-    expect(models).toHaveLength(1);
+    expect(models).toEqual([AI_MODEL, CHAT_MODEL]);
+  });
+
+  it('moves to the other model when one model’s daily quota is used up, and remembers it', async () => {
+    // Seen with a free-tier key: Flash Lite allowed 400 input tokens a day; Flash still had room.
+    const tokensPerDay = () => busy('GenerateContentInputTokensPerModelPerDay-FreeTier', '18512s');
+    const models = mockFetch(tokensPerDay, ok, ok);
+    expect(await run()).toEqual({ value: { ok: true } });
+    expect(await run()).toEqual({ value: { ok: true } });
+    // The second request goes straight to Flash instead of asking Flash Lite again.
+    expect(models).toEqual([AI_MODEL, CHAT_MODEL, CHAT_MODEL]);
   });
 
   it('says plainly when Gemini keeps not answering', async () => {

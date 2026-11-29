@@ -75,9 +75,10 @@ export function AboutView() {
 
         <h2 className="mt-9 mb-3 text-[15px] font-semibold">Your privacy</h2>
         <section className="rounded-[14px] border border-line bg-surface p-6 text-[13.5px] leading-relaxed text-ink-2">
-          OmniMemory has no account and no server. Your memories are stored in this browser, on this device. Sync talks only
-          to the chatbot site you’re on, with your normal sign-in, and the optional assistant talks to Gemini only after you
-          turn it on.
+          OmniMemory has no account, and your memories are never stored on a server: they stay in this browser, on this
+          device. Sync talks only to the chatbot site you’re on, with your normal sign-in, and the optional assistant talks
+          to Gemini only after you turn it on (with the free allowance, through OmniMemory’s server, which keeps nothing
+          but a count of your daily use).
           <p className="mt-3">
             Using OmniMemory means you agree to the{' '}
             <a href="https://omnimemory.vercel.app/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">

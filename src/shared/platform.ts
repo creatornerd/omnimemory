@@ -1,4 +1,4 @@
-import { MemoryAssistant, SHARED_DAILY_LIMIT, SHARED_DAILY_PICKS } from '../core/ai';
+import { MemoryAssistant, SHARED_WEEKLY_LIMIT, SHARED_WEEKLY_PICKS } from '../core/ai';
 import type { Settings } from '../core/types';
 import { IndexedDbBackend } from '../core/indexeddb-backend';
 import { MemoryService } from '../core/service';
@@ -32,14 +32,42 @@ let assistant: MemoryAssistant | undefined;
 const LIGHT_LIMITS = { timeoutMs: 8_000, totalMs: 12_000 };
 
 /**
- * OmniMemory's shared Gemini key, baked in at build time from .env.local
- * (VITE_OMNI_SHARED_GEMINI_KEY, never committed). Anything shipped inside an
- * extension can be read by whoever installs it, and the daily allowance is
- * counted on the device, so this suits testing; a public release should put
- * the shared key behind a small server instead.
+ * OmniMemory's free AI allowance. The shared Gemini key is not in the
+ * extension: it lives on OmniMemory's server (landing/api/ai.ts, deployed
+ * with the landing site), which adds it to each request and enforces the
+ * weekly limits there, where they can't be reset by clearing the device.
+ * VITE_OMNI_AI_URL overrides the address at build time; set it to "off" for
+ * a build without the free allowance. The manifest's connect-src must list
+ * the same origin.
  */
-const SHARED_KEY: string = (import.meta.env?.VITE_OMNI_SHARED_GEMINI_KEY as string | undefined)?.trim() ?? '';
-export const HAS_SHARED_KEY = SHARED_KEY.length > 0;
+const AI_URL_SETTING = ((import.meta.env?.VITE_OMNI_AI_URL as string | undefined) ?? '').trim();
+export const SHARED_AI_URL = AI_URL_SETTING === 'off' ? '' : AI_URL_SETTING || 'https://omnimemory.vercel.app/api/ai';
+export const HAS_SHARED_AI = SHARED_AI_URL.length > 0;
+
+const INSTALL_KEY = 'omni:install-id';
+
+/**
+ * A random id for this install, sent only with free-allowance requests so the
+ * server can count each install's daily use. It identifies nothing else.
+ */
+async function installId(): Promise<string> {
+  try {
+    if (isExtension()) {
+      const stored = (await chrome.storage.local.get(INSTALL_KEY))[INSTALL_KEY] as string | undefined;
+      if (stored) return stored;
+      const id = crypto.randomUUID();
+      await chrome.storage.local.set({ [INSTALL_KEY]: id });
+      return id;
+    }
+    const stored = localStorage.getItem(INSTALL_KEY);
+    if (stored) return stored;
+    const id = crypto.randomUUID();
+    localStorage.setItem(INSTALL_KEY, id);
+    return id;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
 
 const SESSION_KEY = 'omni:gemini-key-session';
 
@@ -64,63 +92,61 @@ export async function setSessionAiKey(key: string | null): Promise<void> {
 
 export type AiKeySource = 'device' | 'session' | 'shared';
 
-/** Which key the AI would use right now: the user's own first, then the shared one. */
-export async function aiKey(): Promise<{ key: string; source: AiKeySource } | null> {
+/** Which key the AI would use right now: the user's own first, then the free allowance (no key here). */
+export async function aiKey(): Promise<{ key: string; source: 'device' | 'session' } | { source: 'shared' } | null> {
   const session = await getSessionAiKey();
   if (session) return { key: session, source: 'session' };
   const saved = await getService().getAiKey();
   if (saved) return { key: saved, source: 'device' };
-  return HAS_SHARED_KEY ? { key: SHARED_KEY, source: 'shared' } : null;
+  return HAS_SHARED_AI ? { source: 'shared' } : null;
 }
 
-/** For the UI: where the key comes from and, for the shared key, today's usage. */
+/** For the UI: where the key comes from and, for the free allowance, this week's usage. */
 export async function aiStatus(): Promise<{ source: AiKeySource | null; used: number; limit: number }> {
   const resolved = await aiKey();
   const used = resolved?.source === 'shared' ? (await getService().getAiUsage()).count : 0;
-  return { source: resolved?.source ?? null, used, limit: SHARED_DAILY_LIMIT };
+  return { source: resolved?.source ?? null, used, limit: SHARED_WEEKLY_LIMIT };
 }
 
 /**
  * The AI assistant, or null when the user hasn't turned it on. Used by the
  * extension's own pages and the service worker (for the on-page "suggest
  * from this chat"); the key never reaches a chatbot page. Each successful
- * request on the shared key counts toward today's allowance.
+ * request on the free allowance counts toward this week's.
  */
 export function getAssistant(settings: Settings): MemoryAssistant | null {
   if (!settings.aiEnabled) return null;
   assistant ??= new MemoryAssistant(async (request, model, options) => {
     const resolved = await aiKey();
     if (!resolved) throw new AiError('Add your Gemini API key in Settings → AI assistant.');
-    if (options?.light) {
-      // Quick automatic picks: their own allowance on the shared key, short
-      // time limits, and on any trouble the caller falls back to word matching.
-      if (resolved.source === 'shared' && (await getService().getAiUsage('picks')).count >= SHARED_DAILY_PICKS) {
-        throw new AiError('Today’s automatic suggestions are used up.', false, 'limit');
-      }
-      const reply = await generateJson(request, resolved.key, model, LIGHT_LIMITS);
-      if (resolved.source === 'shared') await getService().recordAiUse('picks');
-      return reply;
+    const limits = options?.light ? LIGHT_LIMITS : undefined;
+    if (resolved.source !== 'shared') return generateJson(request, resolved.key, model, limits);
+
+    // The free allowance: the server counts and enforces the limits. The
+    // counts kept here only show how much is left; they block nothing.
+    const kind = options?.light ? 'pick' : 'action';
+    if (kind === 'action' && (await getService().getAiUsage()).count >= SHARED_WEEKLY_LIMIT) {
+      // Spare the server a request it would refuse anyway.
+      throw new AiError(
+        `You’ve used this week’s ${SHARED_WEEKLY_LIMIT} free AI actions. They reset on Monday, or add your own Gemini key in Settings → AI assistant for unlimited use.`,
+        false,
+        'limit',
+      );
     }
-    if (resolved.source === 'shared') {
-      const { count } = await getService().getAiUsage();
-      if (count >= SHARED_DAILY_LIMIT) {
-        throw new AiError(
-          `You’ve used today’s ${SHARED_DAILY_LIMIT} free AI actions. They reset at midnight, or add your own Gemini key in Settings → AI assistant for unlimited use.`,
-          false,
-          'limit',
-        );
-      }
+    if (kind === 'pick' && (await getService().getAiUsage('picks')).count >= SHARED_WEEKLY_PICKS) {
+      throw new AiError('This week’s automatic suggestions are used up.', false, 'limit');
     }
-    if (resolved.source !== 'shared') return generateJson(request, resolved.key, model);
+    const auth = { url: SHARED_AI_URL, install: await installId(), kind } as const;
     let reply: unknown;
     try {
-      reply = await generateJson(request, resolved.key, model);
+      reply = await generateJson(request, auth, model, limits);
     } catch (error) {
-      // The shared key is everyone's: if Google refuses it (its daily cap is
-      // reached, or it was restricted), say so instead of "check your key".
-      // Passing problems (busy, a hiccup) keep Gemini's own "try again" message.
+      // Google refused the shared key, or the server refused the request:
+      // say so instead of "check your key". Passing problems (busy, a
+      // hiccup) keep Gemini's own "try again" message.
       if (
         error instanceof AiError &&
+        error.code !== 'limit' &&
         !error.retryable &&
         error.status !== undefined &&
         error.status >= 400 &&
@@ -135,7 +161,7 @@ export function getAssistant(settings: Settings): MemoryAssistant | null {
       }
       throw error;
     }
-    await getService().recordAiUse();
+    await getService().recordAiUse(kind === 'pick' ? 'picks' : 'actions');
     return reply;
   });
   return assistant;

@@ -7,8 +7,8 @@ import { Button, Toggle } from '../ui/components/primitives';
 import { useToast } from '../ui/components/Toast';
 import { cx, plural } from '../ui/format';
 import type { Store } from '../ui/hooks/useStore';
-import { SHARED_DAILY_LIMIT } from '../core';
-import { HAS_SHARED_KEY } from '../shared/platform';
+import { SHARED_WEEKLY_LIMIT } from '../core';
+import { HAS_SHARED_AI } from '../shared/platform';
 import { AiSettings } from './AiSettings';
 import { ImportDialog } from './ImportDialog';
 import { Help, type HelpId } from './help';
@@ -268,12 +268,12 @@ export function SettingsView({ store }: { store: Store }) {
           {settings.aiEnabled && settings.relevanceFromPage && (
             <Row
               label="Pick them with AI"
-              hint="Sends what you’re typing, the last few messages and the memories you share with that chatbot to Google’s Gemini, which picks the ones that would help. Much better than matching words. Off: matching words, on this device only."
+              hint="Off unless you turn it on, even with the AI assistant on. When on, each time you pause typing on a chatbot page, what you’ve typed so far (sent or not), the last few messages and the memories you share with that chatbot go to Google’s Gemini, which picks the ones that would help. Off: matching words, on this device only."
             >
               <Toggle
                 label="Pick suggestions with AI"
-                checked={settings.aiMatching}
-                onChange={(aiMatching) => void service.updateSettings({ aiMatching })}
+                checked={settings.aiMatchingOptIn}
+                onChange={(aiMatchingOptIn) => void service.updateSettings({ aiMatchingOptIn })}
               />
             </Row>
           )}
@@ -365,8 +365,8 @@ export function SettingsView({ store }: { store: Store }) {
           title="AI assistant"
           padded
           description={
-            HAS_SHARED_KEY
-              ? `Optional and off until you turn it on. ${SHARED_DAILY_LIMIT} free AI actions a day, or unlimited with your own Gemini key.`
+            HAS_SHARED_AI
+              ? `Optional and off until you turn it on. ${SHARED_WEEKLY_LIMIT} free AI actions a week, or unlimited with your own Gemini key.`
               : 'Optional. Off unless you add your own Gemini API key.'
           }
         >
@@ -376,10 +376,12 @@ export function SettingsView({ store }: { store: Store }) {
         <Section title="Privacy" padded>
           <ul className="list-disc space-y-1.5 pl-4 text-[12.5px] leading-relaxed text-ink-2">
             <li>
-              There is no OmniMemory account, server, analytics or telemetry. The only network requests are
-              chatbot memory sync, which talks to ChatGPT, Claude and Gemini themselves, with your normal
-              sign-in on those sites (you can turn it off per chatbot under Chatbots), and, only if you
-              turn on the AI assistant, requests to Google’s Gemini API with your own key.
+              There is no OmniMemory account, analytics or telemetry, and your memories are never stored on a
+              server. The only network requests are chatbot memory sync, which talks to ChatGPT, Claude and
+              Gemini themselves, with your normal sign-in on those sites (you can turn it off per chatbot under
+              Chatbots), and, only if you turn on the AI assistant, requests to Google’s Gemini API: straight
+              from your browser with your own key, or with the free allowance through OmniMemory’s server, which
+              adds the shared key and keeps nothing but a count of your daily use.
             </li>
             <li>
               Chatbot pages can only receive memories you have shared with that chatbot, and only when you

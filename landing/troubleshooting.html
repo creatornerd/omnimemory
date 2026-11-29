@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>OmniMemory troubleshooting</title>
     <meta name="description" content="Fixes for common OmniMemory problems: the Memory button, adding memories to a chat, sync with ChatGPT, Claude and Gemini, repeats, and the AI assistant." />
+    <link rel="canonical" href="https://omnimemory.vercel.app/troubleshooting" />
+    <meta property="og:title" content="OmniMemory troubleshooting" />
+    <meta property="og:url" content="https://omnimemory.vercel.app/troubleshooting" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OmniMemory" />
+    <meta property="og:image" content="https://omnimemory.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="OmniMemory: one memory for ChatGPT, Claude and Gemini" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
     <script>
       try {
@@ -119,8 +129,10 @@
         <h2 id="assistant">The AI assistant isn’t answering</h2>
         <ul>
           <li>It’s off until you turn it on in Settings → AI assistant.</li>
-          <li>The free version allows 10 AI actions a day. After that, wait until tomorrow or add your own Gemini API key.</li>
+          <li>The free version allows 15 AI actions a week, starting again each Monday. After that, wait for Monday or add your own Gemini API key.</li>
+          <li>If it says the free allowance is busy, the shared key has hit Google’s own limit for the day. Try again later, or add your own Gemini API key.</li>
           <li>If you use your own key and get an error, check the key is correct and still active in your Google account.</li>
+          <li>Suggestions on chatbot pages match words unless you also turn on “Pick them with AI” in Settings → Suggestions. It’s a separate switch because it sends what you’re typing to Gemini.</li>
           <li>Everything else in OmniMemory works without the assistant.</li>
         </ul>
 

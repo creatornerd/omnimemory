@@ -22,10 +22,14 @@ import { CATEGORIES, MAX_CONTENT_LENGTH, type Category, type Memory } from './ty
  * is made by shared/gemini.ts, the only place that talks to Google.
  */
 
-/** AI actions a day with OmniMemory's shared key. Your own key has no OmniMemory limit. */
-export const SHARED_DAILY_LIMIT = 10;
-/** Quick automatic "which memories fit this message" checks a day with the shared key. */
-export const SHARED_DAILY_PICKS = 150;
+/**
+ * AI actions a week with OmniMemory's free allowance (weeks start Monday,
+ * 00:00 UTC). Your own key has no OmniMemory limit. The server
+ * (landing/api/ai.ts) enforces these; keep the two in step.
+ */
+export const SHARED_WEEKLY_LIMIT = 15;
+/** Quick automatic "which memories fit this message" checks a week with the free allowance. */
+export const SHARED_WEEKLY_PICKS = 150;
 
 /**
  * Every request starts on Flash Lite: on the free tier it answers in about a
@@ -58,7 +62,7 @@ export interface GeminiRequest {
 export interface GenerateOptions {
   /**
    * A small automatic request (picking memories that fit a message). It
-   * doesn't use up the shared key's daily actions; it has its own,
+   * doesn't use up the free allowance's weekly actions; it has its own,
    * larger allowance, and is given up quickly rather than retried for long.
    */
   light?: boolean;

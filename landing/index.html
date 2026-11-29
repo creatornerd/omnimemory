@@ -6,13 +6,41 @@
     <title>OmniMemory — One memory for ChatGPT, Claude and Gemini</title>
     <meta
       name="description"
-      content="OmniMemory is a browser extension that keeps one memory you control for ChatGPT, Claude and Gemini. Save it once, add it to any chat in one click, and keep it on your own device."
+      content="OmniMemory is a browser extension that gives ChatGPT, Claude and Gemini one shared memory you control. Save it once, sync it between chatbots, add it to any chat in one click, and keep it on your own device."
     />
     <meta property="og:title" content="OmniMemory — One memory for ChatGPT, Claude and Gemini" />
     <meta
       property="og:description"
       content="Save what you want your AI to know once. Add it to any chat in one click, choose which chatbot sees what, and keep all of it on your own device."
     />
+    <link rel="canonical" href="https://omnimemory.vercel.app/" />
+    <meta property="og:url" content="https://omnimemory.vercel.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OmniMemory" />
+    <meta property="og:image" content="https://omnimemory.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="OmniMemory: one memory for ChatGPT, Claude and Gemini" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+{
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "OmniMemory",
+      "applicationCategory": "BrowserApplication",
+      "operatingSystem": "Chrome, Edge, Brave",
+      "description": "A browser extension that keeps one memory you control for ChatGPT, Claude and Gemini. Save it once, add it to any chat, and keep it on your own device.",
+      "url": "https://omnimemory.vercel.app/",
+      "image": "https://omnimemory.vercel.app/og.png",
+      "softwareVersion": "0.1.0",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "codeRepository": "https://github.com/creatornerd/omnimemory"
+    }
+    </script>
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
     <script>
       try {
@@ -80,10 +108,10 @@
             keep all of it on your own device.
           </p>
           <div class="cta-row">
-            <span class="btn btn-soon" aria-disabled="true">Chrome Web Store <span class="soon-tag">Coming soon</span></span>
+            <a class="btn btn-dark" href="https://github.com/creatornerd/omnimemory#install-it-in-chrome" target="_blank" rel="noopener">Install from GitHub</a>
             <a class="btn btn-light" href="#how-it-works">See how it works</a>
           </div>
-          <p class="fine">No account. Works in Chrome, Edge and Brave. Firefox version coming soon.</p>
+          <p class="fine">Free, no account. Works in Chrome, Edge and Brave. Chrome Web Store and Firefox versions coming soon.</p>
         </div>
 
         <div class="hero-art" aria-hidden="true">
@@ -230,7 +258,7 @@
           <div class="feature">
             <svg class="icon"><use href="#i-sparkles" /></svg>
             <h3>An assistant, if you want one</h3>
-            <p>Turn it on for 10 free AI actions a day, or add your own Gemini key. Tidy up by asking: “I moved to Austin.” Nothing changes until you press Apply.</p>
+            <p>Turn it on for 15 free AI actions a week, or add your own Gemini key. Tidy up by asking: “I moved to Austin.” Nothing changes until you press Apply.</p>
           </div>
           <div class="feature">
             <svg class="icon"><use href="#i-send" /></svg>
@@ -244,13 +272,13 @@
         <div class="wrap">
           <div class="intro">
             <h2 id="privacy-title" class="h2">Your memories stay on your device.</h2>
-            <p>OmniMemory has no account and no server. Everything is stored in your browser, and you can export or delete it whenever you like.</p>
+            <p>OmniMemory has no account, and your memories are never stored on a server. Everything is kept in your browser, and you can export or delete it whenever you like.</p>
           </div>
           <div class="dark-grid">
             <div>
               <svg class="icon"><use href="#i-drive" /></svg>
               <h3>No account, no analytics</h3>
-              <p>Nothing about you is sent to us. There is no “us” to send it to.</p>
+              <p>No tracking, no telemetry, and nothing to sign up for. Your memories never pass through us unless you use the optional AI, below.</p>
             </div>
             <div>
               <svg class="icon"><use href="#i-globe" /></svg>
@@ -318,7 +346,7 @@
           </details>
           <details>
             <summary><span>Where are my memories stored?</span><svg class="icon"><use href="#i-plus" /></svg></summary>
-            <p>In your browser, on this device. There’s no OmniMemory account or server. Memories don’t sync between devices, so export a copy from Settings if you want a backup.</p>
+            <p>In your browser, on this device. There’s no OmniMemory account, and memories are never stored on a server. They don’t sync between devices, so export a copy from Settings if you want a backup.</p>
           </details>
           <details>
             <summary><span>What does sync actually change?</span><svg class="icon"><use href="#i-plus" /></svg></summary>
@@ -326,7 +354,11 @@
           </details>
           <details>
             <summary><span>Do I need the AI assistant?</span><svg class="icon"><use href="#i-plus" /></svg></summary>
-            <p>No. It’s off until you turn it on in Settings. Then you get 10 free AI actions a day, or unlimited use with your own Gemini API key. Without it, saving, adding memories to chats, sharing and sync all work the same.</p>
+            <p>No. It’s off until you turn it on in Settings. Then you get 15 free AI actions a week, or unlimited use with your own Gemini API key. Without it, saving, adding memories to chats, sharing and sync all work the same.</p>
+          </details>
+          <details>
+            <summary><span>What does the AI assistant send, and to whom?</span><svg class="icon"><use href="#i-plus" /></svg></summary>
+            <p>When you use it, the memories it needs go to Google’s Gemini API (never private memories, and never anything that looks like a password). With the free allowance they pass through OmniMemory’s small server, which adds the shared key and counts your weekly use; it keeps nothing but that count. Picking memories with AI while you type is a separate switch, off unless you turn it on: it sends your unsent draft and the last few messages on screen each time you pause typing. Details are in the <a href="/privacy">privacy policy</a>.</p>
           </details>
           <details>
             <summary><span>What happens if a chatbot changes its website?</span><svg class="icon"><use href="#i-plus" /></svg></summary>
@@ -352,8 +384,8 @@
           <img class="logo-mark" src="/logo.svg" width="48" height="48" alt="" />
           <h2 class="h2">Give your AI a memory you control.</h2>
           <div class="cta-row">
+            <a class="btn btn-dark" href="https://github.com/creatornerd/omnimemory#install-it-in-chrome" target="_blank" rel="noopener">Install from GitHub</a>
             <span class="btn btn-soon" aria-disabled="true">Chrome Web Store <span class="soon-tag">Coming soon</span></span>
-            <a class="btn btn-dark" href="https://github.com/creatornerd/omnimemory" target="_blank" rel="noopener">View on GitHub</a>
           </div>
         </div>
       </section>

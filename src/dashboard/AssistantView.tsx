@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Check, Loader2, Minus, Pencil, Plus, RotateCcw, Sparkles, Undo2 } from 'lucide-react';
-import { AI_MODEL_LABEL, SHARED_DAILY_LIMIT, type ChatChange, type ChatTurn, type Memory } from '../core';
+import { AI_MODEL_LABEL, SHARED_WEEKLY_LIMIT, type ChatChange, type ChatTurn, type Memory } from '../core';
 import { onChange } from '../shared/change-bus';
-import { HAS_SHARED_KEY, aiStatus, getAssistant } from '../shared/platform';
+import { HAS_SHARED_AI, aiStatus, getAssistant } from '../shared/platform';
 import { Badge, Button, Logo, Notice } from '../ui/components/primitives';
 import { useToast } from '../ui/components/Toast';
 import { cx, plural } from '../ui/format';
@@ -96,7 +96,7 @@ export function AssistantView({ store }: { store: Store }) {
   const setMessages = (update: (current: Message[]) => Message[]) =>
     setMessagesState((current) => (saved = update(current)));
 
-  // With the shared key, show what's left of today's free actions.
+  // With the free allowance, show what's left of this week's actions.
   useEffect(() => {
     const load = () =>
       void aiStatus().then((status) =>
@@ -224,8 +224,8 @@ export function AssistantView({ store }: { store: Store }) {
           <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-2">
             “Remove the repeats”, “I moved to Austin”, “What do you know about me?” — the Assistant suggests the changes
             and you approve them.{' '}
-            {HAS_SHARED_KEY
-              ? `Turn it on in Settings to get ${SHARED_DAILY_LIMIT} free actions a day, or add your own Gemini key for unlimited use.`
+            {HAS_SHARED_AI
+              ? `Turn it on in Settings to get ${SHARED_WEEKLY_LIMIT} free actions a week, or add your own Gemini key for unlimited use.`
               : 'It needs your Gemini API key.'}
           </p>
           <Button className="mt-4" variant="primary" onClick={() => (window.location.hash = '/settings')}>
@@ -252,7 +252,7 @@ export function AssistantView({ store }: { store: Store }) {
           </div>
           <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-2">
             Change your memories by asking, even several things at once. Nothing changes until you tick what you want and press Apply, and Undo puts everything back. It only answers questions about your memories and OmniMemory.
-            {allowance && ` · ${allowance.left} of ${allowance.limit} free AI actions left today`}
+            {allowance && ` · ${allowance.left} of ${allowance.limit} free AI actions left this week`}
           </p>
         </div>
         {messages.length > 0 && (

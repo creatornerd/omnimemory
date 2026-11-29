@@ -368,10 +368,15 @@ through `router.ts`. Writes from MCP could be set to require confirmation in the
 Google (`POST /v1beta/models/{gemini-3.5-flash-lite | gemini-3.5-flash}:generateContent`, key in the `x-goog-api-key` header,
 JSON output with a response schema, temperature 0, two retries on 5xx). It runs on extension pages
 (dashboard, popup) and in the service worker (for the on-page ✦ button, so the key never reaches a chatbot
-page). Key order: the user's session-only key, then their saved key, then the optional build-time shared key
-(`VITE_OMNI_SHARED_GEMINI_KEY` from git-ignored `.env.local`). Each successful request on the shared key counts
-toward `SHARED_DAILY_LIMIT` (10) per local day, stored in `settings/secret:ai-usage`; the limit is client-side,
-so a public release should move the shared key behind a server.
+page). Key order: the user's session-only key, then their saved key, then OmniMemory's free allowance. The free
+allowance has no key in the extension: `shared/gemini.ts` posts `{model, kind, install, request}` to
+`SHARED_AI_URL` (`landing/api/ai.ts` on Vercel), which rebuilds the request from the allowed fields only, adds
+the `GEMINI_API_KEY` env var and returns Gemini's response unchanged. The server enforces the limits per week
+starting Monday 00:00 UTC (15 actions / 150 picks per install, a per-IP cap) and `GLOBAL_DAILY_LIMIT` requests per
+UTC day overall, in Upstash Redis under hashed
+keys, and answers `429 {error: {code: "omni_limit"}}` when one is reached. The extension still counts its own use
+in `settings/secret:ai-usage` to show what's left, but the server's count is the one that holds. Picking memories
+while typing (`aiMatchingOptIn`) is its own opt-in, off by default even with `aiEnabled`.
 
 | Use | Sent | Reply | What the UI does |
 | --- | --- | --- | --- |

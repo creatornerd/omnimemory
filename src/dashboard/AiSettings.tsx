@@ -3,12 +3,12 @@ import { CheckCircle2, ExternalLink, KeyRound, Sparkles } from 'lucide-react';
 import { AI_MODEL_LABEL, CHAT_MODEL_LABEL, pingRequest } from '../core';
 import { onChange } from '../shared/change-bus';
 import { generateJson } from '../shared/gemini';
-import { HAS_SHARED_KEY, aiKey, aiStatus, setSessionAiKey, type AiKeySource } from '../shared/platform';
+import { HAS_SHARED_AI, aiKey, aiStatus, setSessionAiKey, type AiKeySource } from '../shared/platform';
 import { Button, Notice, Toggle } from '../ui/components/primitives';
 import { useToast } from '../ui/components/Toast';
 import type { Store } from '../ui/hooks/useStore';
 
-/** Settings → AI assistant: the on/off switch, today's shared allowance, and the user's own key. */
+/** Settings → AI assistant: the on/off switch, this week's free allowance, and the user's own key. */
 export function AiSettings({ store }: { store: Store }) {
   const { service, settings } = store;
   const toast = useToast();
@@ -66,8 +66,8 @@ export function AiSettings({ store }: { store: Store }) {
   async function removeKey() {
     await service.setAiKey(null);
     await setSessionAiKey(null);
-    if (!HAS_SHARED_KEY) await service.updateSettings({ aiEnabled: false });
-    toast(HAS_SHARED_KEY ? 'Your key is removed. The free daily allowance applies again.' : 'Key removed. AI assistant is off.');
+    if (!HAS_SHARED_AI) await service.updateSettings({ aiEnabled: false });
+    toast(HAS_SHARED_AI ? 'Your key is removed. The free weekly allowance applies again.' : 'Key removed. AI assistant is off.');
   }
 
   const left = status ? Math.max(0, status.limit - status.used) : 0;
@@ -95,7 +95,7 @@ export function AiSettings({ store }: { store: Store }) {
       {status?.source === 'shared' && (
         <div className="flex items-center gap-3 rounded-lg border border-line px-3 py-2 text-xs">
           <span className="flex-1">
-            Free allowance: <strong>{left}</strong> of {status.limit} AI actions left today
+            Free allowance: <strong>{left}</strong> of {status.limit} AI actions left this week (resets Monday)
           </span>
           <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted" aria-hidden="true">
             <div className="h-full rounded-full bg-ink" style={{ width: `${(left / status.limit) * 100}%` }} />
@@ -108,7 +108,7 @@ export function AiSettings({ store }: { store: Store }) {
           <CheckCircle2 size={14} className="text-ok" />
           <span className="flex-1">
             Your Gemini key <span className="font-mono text-ink-3">••••{ownTail}</span> ·{' '}
-            {status?.source === 'session' ? 'kept until Chrome closes' : 'saved on this device'} · no daily limit
+            {status?.source === 'session' ? 'kept until Chrome closes' : 'saved on this device'} · no weekly limit
           </span>
           <Button size="sm" variant="ghost" onClick={() => void removeKey()}>
             Remove
@@ -123,7 +123,7 @@ export function AiSettings({ store }: { store: Store }) {
           }}
         >
           <p className="text-xs text-ink-2">
-            {HAS_SHARED_KEY ? 'For unlimited use, add your own Gemini API key:' : 'Add your Gemini API key to turn this on:'}
+            {HAS_SHARED_AI ? 'For unlimited use, add your own Gemini API key:' : 'Add your Gemini API key to turn this on:'}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-0 flex-1">
