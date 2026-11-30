@@ -6,13 +6,41 @@
     <title>OmniMemory — One memory for ChatGPT, Claude and Gemini</title>
     <meta
       name="description"
-      content="OmniMemory is a browser extension that keeps one memory you control for ChatGPT, Claude and Gemini. Save it once, add it to any chat in one click, and keep it on your own device."
+      content="OmniMemory is a browser extension that gives ChatGPT, Claude and Gemini one shared memory you control. Save it once, sync it between chatbots, add it to any chat in one click, and keep it on your own device."
     />
     <meta property="og:title" content="OmniMemory — One memory for ChatGPT, Claude and Gemini" />
     <meta
       property="og:description"
       content="Save what you want your AI to know once. Add it to any chat in one click, choose which chatbot sees what, and keep all of it on your own device."
     />
+    <link rel="canonical" href="https://omnimemory.vercel.app/" />
+    <meta property="og:url" content="https://omnimemory.vercel.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OmniMemory" />
+    <meta property="og:image" content="https://omnimemory.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="OmniMemory: one memory for ChatGPT, Claude and Gemini" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+{
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "OmniMemory",
+      "applicationCategory": "BrowserApplication",
+      "operatingSystem": "Chrome, Edge, Brave",
+      "description": "A browser extension that keeps one memory you control for ChatGPT, Claude and Gemini. Save it once, add it to any chat, and keep it on your own device.",
+      "url": "https://omnimemory.vercel.app/",
+      "image": "https://omnimemory.vercel.app/og.png",
+      "softwareVersion": "0.1.0",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "codeRepository": "https://github.com/creatornerd/omnimemory"
+    }
+    </script>
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
     <script>
       try {
@@ -35,6 +63,7 @@
       <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></symbol>
       <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10" /><path d="M7 17 17 7" /></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="M12 5v14" /></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></symbol>
       <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0" /><circle cx="12" cy="12" r="3" /></symbol>
       <symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></symbol>
       <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></symbol>
@@ -45,6 +74,13 @@
       <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" /></symbol>
       <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol>
       <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /><path d="m9 12 2 2 4-4" /></symbol>
+      <symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+      <symbol id="i-library" viewBox="0 0 24 24"><path d="m16 6 4 14" /><path d="M12 6v14" /><path d="M8 8v12" /><path d="M4 4v16" /></symbol>
+      <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" /></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /><circle cx="12" cy="12" r="3" /></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M10 11v6" /><path d="M14 11v6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol>
       <symbol id="logo-chatgpt" viewBox="0 0 180 180"><path fill="currentColor" d="M101.228 164.247C96.2776 164.247 91.5751 163.307 87.1201 161.426C82.6651 159.545 78.7051 156.921 75.2401 153.555C71.4781 154.842 67.5676 155.486 63.5086 155.486C56.8756 155.486 50.7376 153.852 45.0946 150.585C39.4516 147.318 34.8976 142.863 31.4326 137.22C28.0666 131.577 26.3836 125.291 26.3836 118.361C26.3836 115.49 26.7796 112.371 27.5716 109.005C23.6116 105.342 20.5426 101.135 18.3646 96.3828C16.1866 91.5318 15.0976 86.4828 15.0976 81.2358C15.0976 75.8898 16.2361 70.7418 18.5131 65.7918C20.7901 60.8418 23.9581 56.5848 28.0171 53.0208C32.1751 49.3578 36.9766 46.8333 42.4216 45.4473C43.5106 39.8043 45.7876 34.7553 49.2526 30.3003C52.8166 25.7463 57.1726 22.1823 62.3206 19.6083C67.4686 17.0343 72.9631 15.7473 78.8041 15.7473C83.7541 15.7473 88.4566 16.6878 92.9116 18.5688C97.3666 20.4498 101.327 23.0733 104.792 26.4393C108.554 25.1523 112.464 24.5088 116.523 24.5088C123.156 24.5088 129.294 26.1423 134.937 29.4093C140.58 32.6763 145.085 37.1313 148.451 42.7743C151.916 48.4173 153.648 54.7038 153.648 61.6338C153.648 64.5048 153.252 67.6233 152.46 70.9893C156.42 74.6523 159.489 78.9093 161.667 83.7603C163.845 88.5123 164.934 93.5118 164.934 98.7588C164.934 104.105 163.796 109.253 161.519 114.203C159.242 119.153 156.024 123.459 151.866 127.122C147.807 130.686 143.055 133.161 137.61 134.547C136.521 140.19 134.195 145.239 130.631 149.694C127.166 154.248 122.859 157.812 117.711 160.386C112.563 162.96 107.069 164.247 101.228 164.247ZM64.5481 145.685C69.4981 145.685 73.8046 144.645 77.4676 142.566L105.386 126.528C106.376 125.835 106.871 124.895 106.871 123.707V110.936L70.9336 131.577C68.7556 132.864 66.5776 132.864 64.3996 131.577L36.3331 115.391C36.3331 115.688 36.2836 116.034 36.1846 116.43C36.1846 116.826 36.1846 117.42 36.1846 118.212C36.1846 123.261 37.3726 127.914 39.7486 132.171C42.2236 136.329 45.6391 139.596 49.9951 141.972C54.3511 144.447 59.2021 145.685 64.5481 145.685ZM66.0331 121.479C66.6271 121.776 67.1716 121.925 67.6666 121.925C68.1616 121.925 68.6566 121.776 69.1516 121.479L80.2891 115.094L44.5006 94.3038C42.3226 93.0168 41.2336 91.0863 41.2336 88.5123V56.2878C36.2836 58.4658 32.3236 61.8318 29.3536 66.3858C26.3836 70.8408 24.8986 75.7908 24.8986 81.2358C24.8986 86.0868 26.1361 90.7398 28.6111 95.1948C31.0861 99.6498 34.3036 103.016 38.2636 105.293L66.0331 121.479ZM101.228 154.446C106.475 154.446 111.227 153.258 115.484 150.882C119.741 148.506 123.107 145.239 125.582 141.081C128.057 136.923 129.294 132.27 129.294 127.122V95.0463C129.294 93.8583 128.799 92.9673 127.809 92.3733L116.523 85.8393V127.271C116.523 129.845 115.434 131.775 113.256 133.062L85.1896 149.249C90.0406 152.714 95.3866 154.446 101.228 154.446ZM106.871 100.095V79.8993L90.09 70.3953L73.1611 79.8993V100.095L90.09 109.599L106.871 100.095ZM63.5086 52.7238C63.5086 50.1498 64.5976 48.2193 66.7756 46.9323L94.8421 30.7458C89.9911 27.2808 84.6451 25.5483 78.8041 25.5483C73.5571 25.5483 68.8051 26.7363 64.5481 29.1123C60.2911 31.4883 56.9251 34.7553 54.4501 38.9133C52.0741 43.0713 50.8861 47.7243 50.8861 52.8723V84.7998C50.8861 85.9878 51.3811 86.9283 52.3711 87.6213L63.5086 94.1553V52.7238ZM138.947 123.707C143.897 121.529 147.807 118.163 150.678 113.609C153.648 109.055 155.133 104.105 155.133 98.7588C155.133 93.9078 153.896 89.2548 151.421 84.7998C148.946 80.3448 145.728 76.9788 141.768 74.7018L113.999 58.6638C113.405 58.2678 112.86 58.1193 112.365 58.2183C111.87 58.2183 111.375 58.3668 110.88 58.6638L99.7426 64.9008L135.68 85.8393C136.769 86.4333 137.561 87.2253 138.056 88.2153C138.65 89.1063 138.947 90.1953 138.947 91.4823V123.707ZM109.098 48.2688C111.276 46.8828 113.454 46.8828 115.632 48.2688L143.847 64.7523C143.847 64.0593 143.847 63.1683 143.847 62.0793C143.847 57.3273 142.659 52.8228 140.283 48.5658C138.006 44.2098 134.69 40.7448 130.334 38.1708C126.077 35.5968 121.127 34.3098 115.484 34.3098C110.534 34.3098 106.227 35.3493 102.564 37.4283L74.6461 53.4663C73.6561 54.1593 73.1611 55.0998 73.1611 56.2878V69.0588L109.098 48.2688Z" /></symbol>
     </svg>
 
@@ -79,36 +115,54 @@
             keep all of it on your own device.
           </p>
           <div class="cta-row">
-            <span class="btn btn-soon" aria-disabled="true">Chrome Web Store <span class="soon-tag">Coming soon</span></span>
+            <a class="btn btn-dark" href="https://github.com/creatornerd/omnimemory#install-it-in-chrome" target="_blank" rel="noopener">Install from GitHub</a>
             <a class="btn btn-light" href="#how-it-works">See how it works</a>
           </div>
-          <p class="fine">No account. Works in Chrome, Edge and Brave. Firefox version coming soon.</p>
+          <p class="fine">Free, no account. Works in Chrome, Edge and Brave. Chrome Web Store and Firefox versions coming soon.</p>
         </div>
 
         <div class="hero-art" aria-hidden="true">
-          <div class="mock-chat">
-            <div class="bubble">What can I make with a can of chickpeas?</div>
-            <div class="reply">A quick chickpea curry, or roast them with lemon and paprika for a snack.</div>
-            <div class="tray" data-anim="hero">
-              <div class="tray-head"><img class="logo-mark" src="/logo.svg" width="16" height="16" alt="" />Suggested for this chat</div>
-              <div class="tray-list">
-                <div class="tray-item on" data-line="I’m vegetarian."><span class="tick"><svg class="icon" style="width: 10px; height: 10px; stroke-width: 3"><use href="#i-check" /></svg></span>I’m vegetarian.</div>
-                <div class="tray-item on" data-line="I cook for a family of four."><span class="tick"><svg class="icon" style="width: 10px; height: 10px; stroke-width: 3"><use href="#i-check" /></svg></span>I cook for a family of four.</div>
-                <div class="tray-section">Everything else</div>
-                <div class="tray-item"><span class="tick"><svg class="icon" style="width: 10px; height: 10px; stroke-width: 3"><use href="#i-check" /></svg></span><span style="color: var(--body-strong)">I prefer short answers.</span></div>
-              </div>
-              <div class="tray-preview" data-preview>
-                <div class="tp-label">Your message</div>
-                <div class="tp-box">
-                  <div class="tp-ctx" data-ctx><div class="tp-line">I’m vegetarian.</div><div class="tp-line">I cook for a family of four.</div></div>
-                  <div class="tp-draft">Plan a week of easy dinners for us.</div>
-                </div>
-              </div>
-              <div class="tray-foot"><span data-hint></span><span class="mini-btn mini-ghost">Copy</span><span class="mini-btn" data-btn>Add 2 to message</span></div>
+          <div class="browser" data-anim="hero">
+            <div class="browser-bar">
+              <span class="lights"><i></i><i></i><i></i></span>
+              <span class="browser-url">
+                <svg class="bot-logo" data-logo="chatgpt" width="14" height="14"><use href="#logo-chatgpt" /></svg>
+                <img class="bot-logo" data-logo="claude" src="/logos/claude.svg" width="14" height="14" alt="" hidden />
+                <img class="bot-logo" data-logo="gemini" src="/logos/gemini.png" width="14" height="14" alt="" hidden />
+                <span data-host>chatgpt.com</span>
+              </span>
             </div>
-            <div class="composer">
-              <span>Plan a week of easy dinners for us.</span>
-              <span class="send"><svg class="icon" style="width: 14px; height: 14px"><use href="#i-arrow-up" /></svg></span>
+            <div class="hero-chat">
+              <div class="bubble">What can I make with a can of chickpeas?</div>
+              <div class="reply">A quick chickpea curry, or roast them with lemon and paprika for a crunchy snack.</div>
+              <div class="hero-row">
+                <span class="flash" data-flash hidden>Added 2 memories</span>
+                <span class="fit-chip" data-fit>
+                  <span class="fit-count"><svg class="icon"><use href="#i-sparkles" /></svg>2 fit</span>
+                  <span class="fit-add" data-add><svg class="icon"><use href="#i-plus" /></svg>Add</span>
+                  <span class="fit-x"><svg class="icon"><use href="#i-x" /></svg></span>
+                </span>
+                <span class="pill"><img class="logo-mark" src="/logo.svg" width="16" height="16" alt="" />Memory</span>
+              </div>
+              <div class="composer hero-composer">
+                <div class="hero-msg">
+                  <div class="hero-card-slot" data-slot>
+                    <div>
+                    <div class="hero-card">
+                      <div class="hc-head">
+                        <img class="logo-mark" src="/logo.svg" width="15" height="15" alt="" />
+                        <span class="hc-title">Adding 2 memories from OmniMemory</span>
+                        <span class="hc-show"><svg class="icon"><use href="#i-eye" /></svg>Show</span>
+                      </div>
+                      <div class="hc-line">I’m vegetarian.</div>
+                      <div class="hc-line">I cook for a family of four.</div>
+                    </div>
+                    </div>
+                  </div>
+                  <div class="hero-draft" data-type>Plan a week of easy dinners for us.</div>
+                </div>
+                <span class="send"><svg class="icon" style="width: 15px; height: 15px"><use href="#i-arrow-up" /></svg></span>
+              </div>
             </div>
           </div>
         </div>
@@ -185,6 +239,79 @@
         </div>
       </section>
 
+      <section id="dashboard" class="wrap section dash-section" aria-labelledby="dash-title">
+        <h2 id="dash-title" class="h2">All of it in one place.</h2>
+        <p class="section-lead">The dashboard shows every memory, which chatbots can use it, and whether each chatbot’s own memory is up to date. Save something new and synced chatbots catch up on their own.</p>
+        <div class="browser dash" data-anim="dash" role="img" aria-label="The OmniMemory dashboard: eight memories, ChatGPT, Claude and Gemini in sync, recently used memories, categories and where each memory came from. Example memories only.">
+          <div class="browser-bar" aria-hidden="true">
+            <div class="lights"><i></i><i></i><i></i></div>
+            <span class="browser-url"><img class="logo-mark" src="/logo.svg" width="14" height="14" alt="" />OmniMemory dashboard</span>
+            <span></span>
+          </div>
+          <div class="dash-app" aria-hidden="true">
+            <nav class="dash-nav">
+              <div class="dash-brand"><img class="logo-mark" src="/logo.svg" width="18" height="18" alt="" />OmniMemory</div>
+              <span class="dash-nav-item on"><svg class="icon"><use href="#i-house" /></svg>Home</span>
+              <span class="dash-nav-item"><svg class="icon"><use href="#i-library" /></svg>Memories<span class="dash-num" data-total-nav>8</span></span>
+              <span class="dash-nav-item"><svg class="icon"><use href="#i-inbox" /></svg>Review</span>
+              <span class="dash-nav-item"><svg class="icon"><use href="#i-bot" /></svg>Chatbots</span>
+              <span class="dash-nav-item"><svg class="icon"><use href="#i-sparkles" /></svg>Assistant</span>
+              <span class="dash-nav-gap"></span>
+              <span class="dash-nav-item small"><svg class="icon"><use href="#i-trash" /></svg>Recently deleted</span>
+              <span class="dash-nav-item small"><svg class="icon"><use href="#i-settings" /></svg>Settings</span>
+              <span class="dash-nav-item small"><svg class="icon"><use href="#i-info" /></svg>About</span>
+              <span class="dash-share"><span>Sharing with chatbots</span><span class="sw on"></span></span>
+            </nav>
+            <div class="dash-main">
+              <div class="dash-title">Your memory</div>
+              <div class="dash-sub"><span data-total>8</span> memories on this device, shared with ChatGPT, Claude and Gemini.</div>
+              <div class="dash-search"><svg class="icon"><use href="#i-search" /></svg><span>Search everything you’ve saved</span><span class="dash-kbd">Enter</span></div>
+              <div class="dash-h"><span>Chatbots</span><span class="dash-link">Manage sync</span></div>
+              <div class="dash-bots">
+                <div class="dash-bot" data-bot><div class="dash-bot-head"><i class="dash-dot" style="background: var(--chatgpt)"></i><b>ChatGPT</b><span class="badge badge-ok" data-badge>In sync · just now</span></div><div class="dash-shared"><span data-shared data-b="7" data-a="8">8</span> memories shared</div><span class="dash-track"><span data-fill data-b="19.3" data-a="22.3" style="width: 22.3%; background: var(--chatgpt)"></span></span><span class="dash-small"><span data-used data-b="290" data-a="335">335</span> of 1,500 characters used</span></div>
+                <div class="dash-bot" data-bot><div class="dash-bot-head"><i class="dash-dot" style="background: var(--claude)"></i><b>Claude</b><span class="badge badge-ok" data-badge>In sync · just now</span></div><div class="dash-shared"><span data-shared data-b="7" data-a="8">8</span> memories shared</div><span class="dash-track"><span data-fill data-b="4.8" data-a="5.6" style="width: 5.6%; background: var(--claude)"></span></span><span class="dash-small"><span data-used data-b="290" data-a="335">335</span> of 6,000 characters used</span></div>
+                <div class="dash-bot" data-bot><div class="dash-bot-head"><i class="dash-dot" style="background: var(--gemini)"></i><b>Gemini</b><span class="badge badge-ok" data-badge>In sync · just now</span></div><div class="dash-shared"><span data-shared data-b="6" data-a="7">7</span> memories shared</div><span class="dash-small">Writes to Settings → Instructions for Gemini</span></div>
+              </div>
+              <div class="dash-grid">
+                <div class="dash-card dash-recent">
+                  <div class="dash-h in"><span>Recently used</span><span class="dash-link">See all memories</span></div>
+                  <div class="dash-new" data-new>
+                  <div class="dash-row"><div class="dash-row-text">I’m training for a half marathon in March.</div><div class="dash-meta"><span class="dash-dots"><i class="on" style="--c: var(--chatgpt)"></i><i class="on" style="--c: var(--claude)"></i><i class="on" style="--c: var(--gemini)"></i></span>Personal · updated just now</div></div>
+                  </div>
+                  <div class="dash-row"><div class="dash-row-text">I prefer short, direct answers.</div><div class="dash-meta"><span class="dash-dots"><i class="on" style="--c: var(--chatgpt)"></i><i class="on" style="--c: var(--claude)"></i><i class="on" style="--c: var(--gemini)"></i></span>Preferences · used 2h ago</div></div>
+                  <div class="dash-row"><div class="dash-row-text">I’m vegetarian.</div><div class="dash-meta"><span class="dash-dots"><i class="on" style="--c: var(--chatgpt)"></i><i class="on" style="--c: var(--claude)"></i><i class="on" style="--c: var(--gemini)"></i></span>Preferences · used 5h ago</div></div>
+                  <div class="dash-row"><div class="dash-row-text">I live in Austin, Texas.</div><div class="dash-meta"><span class="dash-dots"><i class="on" style="--c: var(--chatgpt)"></i><i class="on" style="--c: var(--claude)"></i><i class="on" style="--c: var(--gemini)"></i></span>Personal · used 1d ago</div></div>
+                  <div class="dash-row"><div class="dash-row-text">I’m planning a kitchen remodel this spring.</div><div class="dash-meta"><span class="dash-dots"><i class="on" style="--c: var(--chatgpt)"></i><i class="on" style="--c: var(--claude)"></i><i class="" style="--c: var(--gemini)"></i></span>Projects · updated 2d ago</div></div>
+                  <div class="dash-row" data-old hidden><div class="dash-row-text">I’m learning Spanish.</div><div class="dash-meta"><span class="dash-dots"><i class="on" style="--c: var(--chatgpt)"></i><i class="on" style="--c: var(--claude)"></i><i class="on" style="--c: var(--gemini)"></i></span>Education · used 3d ago</div></div>
+                </div>
+                <div class="dash-side">
+                  <div class="dash-card dash-pad">
+                    <div class="dash-h in tight"><span>Categories</span></div>
+                    <div class="dash-cat" data-b="2" data-a="3"><span class="dash-cat-top"><span>Personal</span><span class="dash-num" data-num>3</span></span><span class="dash-track"><span data-fill style="width: 100.0%"></span></span></div>
+                    <div class="dash-cat" data-b="1" data-a="1"><span class="dash-cat-top"><span>Education</span><span class="dash-num" data-num>1</span></span><span class="dash-track"><span data-fill style="width: 33.3%"></span></span></div>
+                    <div class="dash-cat" data-b="1" data-a="1"><span class="dash-cat-top"><span>Projects</span><span class="dash-num" data-num>1</span></span><span class="dash-track"><span data-fill style="width: 33.3%"></span></span></div>
+                    <div class="dash-cat" data-b="1" data-a="1"><span class="dash-cat-top"><span>Technology</span><span class="dash-num" data-num>1</span></span><span class="dash-track"><span data-fill style="width: 33.3%"></span></span></div>
+                    <div class="dash-cat" data-b="2" data-a="2"><span class="dash-cat-top"><span>Preferences</span><span class="dash-num" data-num>2</span></span><span class="dash-track"><span data-fill style="width: 66.7%"></span></span></div>
+                    <div class="dash-cat" data-b="0" data-a="0"><span class="dash-cat-top"><span>Other</span><span class="dash-num" data-num>0</span></span><span class="dash-track"><span data-fill style="width: 0.0%"></span></span></div>
+                  </div>
+                  <div class="dash-card dash-pad">
+                    <div class="dash-h in tight"><span>Where they came from</span></div>
+                    <div class="dash-stack"><span data-b="3" data-a="3" style="width: 37.5%; background: var(--ink)"></span><span data-b="1" data-a="1" style="width: 12.5%; background: var(--chatgpt)"></span><span data-b="2" data-a="2" style="width: 25.0%; background: var(--claude)"></span><span data-b="1" data-a="2" style="width: 25.0%; background: var(--gemini)"></span></div>
+                    <div class="dash-legend">
+                      <span class="dash-legend-item" data-b="3" data-a="3"><i style="background: var(--ink)"></i><span>Added manually</span><span class="dash-num" data-num>3</span></span>
+                      <span class="dash-legend-item" data-b="1" data-a="1"><i style="background: var(--chatgpt)"></i><span>Saved on ChatGPT</span><span class="dash-num" data-num>1</span></span>
+                      <span class="dash-legend-item" data-b="2" data-a="2"><i style="background: var(--claude)"></i><span>Saved on Claude</span><span class="dash-num" data-num>2</span></span>
+                      <span class="dash-legend-item" data-b="1" data-a="2"><i style="background: var(--gemini)"></i><span>Saved on Gemini</span><span class="dash-num" data-num>2</span></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="dash-note">Example memories. Each one shows which chatbots can use it: a filled dot is shared, an empty one isn’t.</p>
+      </section>
+
       <section id="features" class="wrap section" style="padding-top: 72px; padding-bottom: 96px" aria-labelledby="features-title">
         <h2 id="features-title" class="h2">You decide what each chatbot knows.</h2>
         <div class="features">
@@ -211,7 +338,7 @@
           <div class="feature">
             <svg class="icon"><use href="#i-sparkles" /></svg>
             <h3>An assistant, if you want one</h3>
-            <p>Turn it on for 10 free AI actions a day, or add your own Gemini key. Tidy up by asking: “I moved to Austin.” Nothing changes until you press Apply.</p>
+            <p>Turn it on for 15 free AI actions a week, or add your own Gemini key. Tidy up by asking: “I moved to Austin.” Nothing changes until you press Apply.</p>
           </div>
           <div class="feature">
             <svg class="icon"><use href="#i-send" /></svg>
@@ -225,13 +352,13 @@
         <div class="wrap">
           <div class="intro">
             <h2 id="privacy-title" class="h2">Your memories stay on your device.</h2>
-            <p>OmniMemory has no account and no server. Everything is stored in your browser, and you can export or delete it whenever you like.</p>
+            <p>OmniMemory has no account, and your memories are never stored on a server. Everything is kept in your browser, and you can export or delete it whenever you like.</p>
           </div>
           <div class="dark-grid">
             <div>
               <svg class="icon"><use href="#i-drive" /></svg>
               <h3>No account, no analytics</h3>
-              <p>Nothing about you is sent to us. There is no “us” to send it to.</p>
+              <p>No tracking, no telemetry, and nothing to sign up for. Your memories never pass through us unless you use the optional AI, below.</p>
             </div>
             <div>
               <svg class="icon"><use href="#i-globe" /></svg>
@@ -299,7 +426,7 @@
           </details>
           <details>
             <summary><span>Where are my memories stored?</span><svg class="icon"><use href="#i-plus" /></svg></summary>
-            <p>In your browser, on this device. There’s no OmniMemory account or server. Memories don’t sync between devices, so export a copy from Settings if you want a backup.</p>
+            <p>In your browser, on this device. There’s no OmniMemory account, and memories are never stored on a server. They don’t sync between devices, so export a copy from Settings if you want a backup.</p>
           </details>
           <details>
             <summary><span>What does sync actually change?</span><svg class="icon"><use href="#i-plus" /></svg></summary>
@@ -307,7 +434,11 @@
           </details>
           <details>
             <summary><span>Do I need the AI assistant?</span><svg class="icon"><use href="#i-plus" /></svg></summary>
-            <p>No. It’s off until you turn it on in Settings. Then you get 10 free AI actions a day, or unlimited use with your own Gemini API key. Without it, saving, adding memories to chats, sharing and sync all work the same.</p>
+            <p>No. It’s off until you turn it on in Settings. Then you get 15 free AI actions a week, or unlimited use with your own Gemini API key. Without it, saving, adding memories to chats, sharing and sync all work the same.</p>
+          </details>
+          <details>
+            <summary><span>What does the AI assistant send, and to whom?</span><svg class="icon"><use href="#i-plus" /></svg></summary>
+            <p>When you use it, the memories it needs go to Google’s Gemini API (never private memories, and never anything that looks like a password). With the free allowance they pass through OmniMemory’s small server, which adds the shared key and counts your weekly use; it keeps nothing but that count. Picking memories with AI while you type is a separate switch, off unless you turn it on: it sends your unsent draft and the last few messages on screen each time you pause typing. Details are in the <a href="/privacy">privacy policy</a>.</p>
           </details>
           <details>
             <summary><span>What happens if a chatbot changes its website?</span><svg class="icon"><use href="#i-plus" /></svg></summary>
@@ -333,8 +464,8 @@
           <img class="logo-mark" src="/logo.svg" width="48" height="48" alt="" />
           <h2 class="h2">Give your AI a memory you control.</h2>
           <div class="cta-row">
+            <a class="btn btn-dark" href="https://github.com/creatornerd/omnimemory#install-it-in-chrome" target="_blank" rel="noopener">Install from GitHub</a>
             <span class="btn btn-soon" aria-disabled="true">Chrome Web Store <span class="soon-tag">Coming soon</span></span>
-            <a class="btn btn-dark" href="https://github.com/creatornerd/omnimemory" target="_blank" rel="noopener">View on GitHub</a>
           </div>
         </div>
       </section>

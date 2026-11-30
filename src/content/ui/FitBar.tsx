@@ -4,17 +4,17 @@ import { CONTEXT_FOOTER } from '../../core/context';
 import type { SiteAdapter } from '../adapters';
 import { send } from '../bridge';
 import { inMessage, ownWords, useDraft, useFit } from './fit';
+import { besideButton } from './spot';
 
-const GAP = 6;
-/** Below this much room, only the count and Add are shown. */
-const ROOM_FOR_TEXT = 190;
-const MAX_WIDTH = 440;
+/** Room for "N fit", Add and ×. */
+const WIDTH = 150;
 
 /**
- * Appears beside the Memory button, just above the message box, when some of
- * your memories fit what you're typing. "Add" puts them into the message
- * (you still read it before sending); the text opens the panel with them
- * ticked, to pick; × hides the bar until you start a new message.
+ * A small chip snug beside the Memory button when some of your memories fit
+ * what you're typing. "Add" puts them into the message (you still read it
+ * before sending); the count opens the panel with them ticked, to pick;
+ * × hides it until you start a new message. Which memories they are is in
+ * the tooltip and the panel, so the chip stays small.
  */
 export function FitBar({
   adapter,
@@ -25,7 +25,7 @@ export function FitBar({
 }: {
   adapter: SiteAdapter;
   /** Where the Memory button is. */
-  pill: { left: number; top: number };
+  pill: { left: number; top: number; width: number; height: number };
   /** The panel is open, or a message is showing in this spot. */
   hidden: boolean;
   onOpen: (ids: string[]) => void;
@@ -46,12 +46,10 @@ export function FitBar({
   const items = (fit?.items ?? []).filter((memory) => !dismissed.has(memory.id) && !present.has(memory.id));
   if (hidden || items.length === 0) return null;
 
-  // From the button leftwards, never past the message box's own left edge.
+  // Beside the button, wherever that covers nothing of the site's.
   const composer = adapter.findComposer();
-  const boxLeft = composer ? adapter.findAnchor(composer).getBoundingClientRect().left : GAP;
-  const room = Math.min(MAX_WIDTH, pill.left - GAP - Math.max(boxLeft, GAP));
-  if (room < 110) return null;
-  const roomy = room >= ROOM_FOR_TEXT;
+  const where = besideButton(pill, WIDTH, composer, composer ? adapter.findAnchor(composer) : null);
+  if (!where) return null;
   const count = items.length === 1 ? '1 memory fits' : `${items.length} memories fit`;
   const list = items.map((memory) => memory.content).join(' · ');
 
@@ -79,18 +77,18 @@ export function FitBar({
       className="om-fit"
       role="group"
       aria-label="Memories that fit this message"
-      style={{ right: window.innerWidth - pill.left + GAP, top: pill.top, maxWidth: room }}
+      style={{ left: where.left, top: where.top, width: WIDTH }}
     >
       <button
         type="button"
         className="om-fit-text"
-        title={`Choose which to add: ${list}`}
+        aria-label={`${count}: ${list}. Choose which to add.`}
+        title={`${count} this message: ${list}. Click to choose.`}
         onPointerDown={(event) => event.preventDefault()}
         onClick={() => onOpen(items.map((memory) => memory.id))}
       >
         <Sparkles size={13} aria-hidden="true" />
-        <span className="om-fit-count">{count}</span>
-        {roomy && <span className="om-fit-list">{list}</span>}
+        <span className="om-fit-count">{items.length} fit</span>
       </button>
       <button
         type="button"

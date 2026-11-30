@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>OmniMemory privacy policy</title>
     <meta name="description" content="What OmniMemory stores, where it goes, and what it never collects." />
+    <link rel="canonical" href="https://omnimemory.vercel.app/privacy" />
+    <meta property="og:title" content="OmniMemory privacy policy" />
+    <meta property="og:url" content="https://omnimemory.vercel.app/privacy" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OmniMemory" />
+    <meta property="og:image" content="https://omnimemory.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="OmniMemory: one memory for ChatGPT, Claude and Gemini" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
     <script>
       try {
@@ -54,21 +64,23 @@
       <section class="about-hero">
         <p class="eyebrow">Privacy policy</p>
         <h1>Your memories stay yours.</h1>
-        <p class="lead">This page explains what the OmniMemory browser extension stores, where it goes, and what it never collects. It is part of the <a href="/terms">Terms of Use</a>, which you agree to by using OmniMemory. Last updated 26 November 2026.</p>
+        <p class="lead">This page explains what the OmniMemory browser extension stores, where it goes, and what it never collects. It is part of the <a href="/terms">Terms of Use</a>, which you agree to by using OmniMemory. Last updated 28 November 2026.</p>
       </section>
 
       <section class="bio-card policy">
         <h2>What OmniMemory stores</h2>
-        <p>The memories you save (short pieces of text), their categories and tags, who each one is shared with, your settings, and a short history of changes so you can undo them. If you add a Gemini API key, it is stored too.</p>
+        <p>The memories you save (short pieces of text), their categories and tags, who each one is shared with, your settings, and a short history of changes so you can undo them. If you add a Gemini API key, it is stored too. If you use the free AI allowance, a random install number is stored so OmniMemory’s server can count your weekly use; it isn’t linked to you or to anything else.</p>
 
         <h2>Where it is stored</h2>
-        <p>Only in your browser, on your device. There is no OmniMemory account and no OmniMemory server, and nothing is copied between devices. Removing the extension erases OmniMemory’s copy, so use Settings → Export if you want a backup.</p>
+        <p>Only in your browser, on your device. There is no OmniMemory account, your memories are never stored on a server, and nothing is copied between devices. Removing the extension erases OmniMemory’s copy, so use Settings → Export if you want a backup.</p>
 
         <h2>What leaves your device, and when</h2>
         <ul>
           <li><strong>When you add memories to a chat.</strong> The memories you tick are typed into the chatbot’s message box. You read them before you press send. They are never sent for you.</li>
           <li><strong>When you turn on sync for a chatbot.</strong> OmniMemory writes the memories you share with that chatbot into the chatbot’s own settings (Instructions for Gemini, ChatGPT’s custom instructions, Claude’s Instructions) and reads what the chatbot remembers so it can show it to you. This happens on the chatbot’s own website, with your normal sign-in. Sync is off until you turn it on, and the first time you see a preview.</li>
-          <li><strong>When you turn on the AI assistant.</strong> The memories it needs (never private ones, and never anything that looks like a password) are sent to Google’s Gemini API to suggest edits. While it is on, OmniMemory also sends what you are typing in a chatbot’s message box and the last few messages on screen, with the memories you share with that chatbot, so Gemini can pick the memories that fit; you can turn this part off in Settings → Suggestions. If you press “Suggest memories from this chat”, the last few messages of that chat are sent too. With the free daily allowance this uses OmniMemory’s own key on Gemini’s free tier, where Google may use what is sent to improve its products. With your own key, your agreement with Google applies. The assistant is off until you turn it on.</li>
+          <li><strong>When you turn on the AI assistant.</strong> The memories it needs (never private ones, and never anything that looks like a password) are sent to Google’s Gemini API to suggest edits. If you press “Suggest memories from this chat”, the last few messages of that chat are sent too. The assistant is off until you turn it on.</li>
+          <li><strong>When you turn on “Pick them with AI”.</strong> This is a separate switch in Settings → Suggestions, off unless you turn it on, even with the assistant on. While it is on, each time you pause typing on a chatbot page, OmniMemory sends what you have typed so far (sent or not), the last few messages on screen and the memories you share with that chatbot to Gemini, so it can pick the memories that fit. Turned off, the matching happens on your device only.</li>
+          <li><strong>How AI requests reach Google.</strong> With your own key, they go straight from your browser to Google, and your agreement with Google applies. With the free weekly allowance, they go through OmniMemory’s small server (hosted on Vercel), which adds OmniMemory’s key and passes them to Gemini’s free tier, where Google may use what is sent to improve its products. The server checks the request, counts it against the limits using one-way hashes of your install number and IP address (kept for about a week, then deleted), and keeps nothing else: what you send and Gemini’s answer are passed straight through and never logged or stored. Vercel, which hosts the server, processes connection details such as your IP address under its own privacy policy.</li>
         </ul>
         <p>Data handled by ChatGPT, Claude and Gemini is covered by OpenAI’s, Anthropic’s and Google’s own privacy policies.</p>
 

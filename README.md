@@ -5,12 +5,13 @@ You keep using each chatbot's own website. OmniMemory adds a small button beside
 can pick which of your memories to add to a message, and gives you one place to see, edit, share,
 hide and delete everything it stores.
 
-- **Local-first.** Memories live in IndexedDB inside this browser profile. There is no OmniMemory account,
-  server or analytics. The extension's own pages can connect to one address only — Google's Gemini API —
-  and only if you turn on the AI assistant with your own key.
+- **Local-first.** Memories live in IndexedDB inside this browser profile. There is no OmniMemory account
+  or analytics, and memories are never stored on a server. The extension's own pages can connect to two
+  addresses only — Google's Gemini API and OmniMemory's free-allowance server — and only if you turn on the
+  AI assistant.
 - **Optional AI assistant (Gemini 3.5 Flash Lite / Flash).** Off until you turn it on (in the welcome tour or
-  **Settings → AI assistant**). Builds made with a shared key (see *Shared AI key* below) give everyone
-  **10 free AI actions a day**; adding your own Gemini key removes the limit. Then:
+  **Settings → AI assistant**). Everyone gets **15 free AI actions a week** through OmniMemory's
+  allowance server (see *Free AI allowance* below); adding your own Gemini key removes the limit. Then:
   - **Repeat check when saving.** Before a memory is saved, Gemini checks it against the ones you have and
     flags rewordings the text rules miss ("I use the metric system" vs "I prefer metric units") and
     contradictions ("I just moved to Texas" vs "I live in Ohio"). Saving still keeps both if you say so.
@@ -78,11 +79,24 @@ npm install
 npm run build
 ```
 
-**Shared AI key (optional).** To give testers AI without their own key, copy `.env.example` to `.env.local`
-and set `VITE_OMNI_SHARED_GEMINI_KEY` before building. `.env.local` is git-ignored, so the key never enters the
-repository, but it *is* inside the built extension, where anyone who installs it can read it, and the
-10-a-day allowance is counted on each device, so a determined user can reset it. Fine for testing; for a public
-release, put the shared key behind a small server and enforce the limit there.
+**Free AI allowance.** No Gemini key is built into the extension. Free-allowance requests go to
+`landing/api/ai.ts`, a Vercel function deployed with the landing site, which holds the shared key in the
+`GEMINI_API_KEY` environment variable, checks each request (extension origin, OmniMemory's two models, text-only
+prompts, a capped answer length) and enforces the limits on the server: 15 actions and 150 automatic picks per
+install per week (weeks start Monday 00:00 UTC), a weekly per-IP cap so new install ids don't reset it, and
+`GLOBAL_DAILY_LIMIT` (default 3000) requests a day overall. When one Gemini model's own daily quota runs out,
+requests move to the other model until Google's reset time.
+Counts live in Upstash Redis when `KV_REST_API_URL`/`KV_REST_API_TOKEN` (or the `UPSTASH_REDIS_REST_*` pair) are
+set, under one-way hashes; without Redis they're kept per function instance, which is looser. To point a build at
+another deployment, set `VITE_OMNI_AI_URL` in `.env.local` and add its origin to `connect-src` in
+`public/manifest.json`; `VITE_OMNI_AI_URL=off` builds without the allowance.
+
+**Tester codes.** The `TESTER_CODES` environment variable on Vercel holds comma-separated `CODE@expiry` pairs
+(for example `OMNI-ABCD-EFGH-JKLM@2026-12-13T00:00:00Z`). A tester pastes the code into **Settings → AI assistant →
+Have a tester code?**; the extension checks it with the server, and until the expiry time it lifts every
+OmniMemory limit (per install, per IP and the daily cap). After that the server ignores the code and the
+extension drops it. Google's own quota for the shared key still applies. Change the variable and redeploy
+`landing/` to add, replace or revoke codes.
 
 1. Open `chrome://extensions`.
 2. Turn on **Developer mode** (top right).
@@ -121,7 +135,7 @@ same message router the content scripts talk to, so they cover the parts that de
 | `tests/sync.test.ts` | Chatbot memory sync against fake Gemini, ChatGPT and Claude that behave like the real ones: add/edit/delete/restore, edits and removals made on the chatbot coming back, no duplicates, credentials never copied, pause and per-chatbot switch, refused writes, one tab at a time, ChatGPT's 1,500-character limit and Claude's 6,000-character block, parsing replies captured from the real sites, off by default and first-write preview, asking before linking or removing an entry the chatbot had first, the activity log and undo |
 | `tests/discover.test.ts` | The Review checklist: splitting and rephrasing what chatbots remember, skipping what you already have and credentials, conflict flags, keep (with edits) / skip / bring back skipped, a kept Gemini entry not being added twice |
 | `tests/no-network.test.ts` | Only two files may make requests: the chatbot-sync one (same site only) and the Gemini client (one fixed Google address, key in a header); chatbot pages can't reach the AI client or key; no HTML injection; minimal manifest permissions |
-| `tests/launch-hardening.test.ts` | The AI never reads memories not shared with any chatbot or switched off for AI (and merging keeps that), the daily allowance resets each day, sync keeps your own instructions character-for-character through repeated writes (odd spacing, quotes, emoji, look-alike brackets), "suggest from this chat" is refused while AI is off and never re-suggests a memory you have, credentials are cut from a chat before sending, and no API key appears anywhere in the repository |
+| `tests/launch-hardening.test.ts` | The AI never reads memories not shared with any chatbot or switched off for AI (and merging keeps that), the weekly allowance resets each Monday, sync keeps your own instructions character-for-character through repeated writes (odd spacing, quotes, emoji, look-alike brackets), "suggest from this chat" is refused while AI is off and never re-suggests a memory you have, credentials are cut from a chat before sending, and no API key appears anywhere in the repository |
 | `tests/repeat-loop.test.ts` | The repeat loop a real user hit: ChatGPT's re-worded summary and remarks about past chats ("you've asked how to tune PID") aren't offered again as new memories |
 | `tests/ai.test.ts` | The AI assistant against a pretend model: private, deleted and credential-like memories are never sent, the key stays out of settings and exports, replies are mapped back safely (bad indexes, unknown kinds and secret-looking text ignored), imports combine duplicates and nothing found is silently dropped |
 
@@ -313,7 +327,10 @@ and AI-assisted extraction would be added.
   **Settings → Suggestions**.
 - **The AI assistant** (off by default) sends text to Google's Gemini API: the memory being saved plus your
   other AI-readable memories for the repeat check, those memories for Find repeats and the Assistant, what the
-  chatbots remember for the Review page, and — only when you press ✦ — the visible chat. Never sent: private
+  chatbots remember for the Review page, and — only when you press ✦ — the visible chat. **Pick them with AI**
+  (Settings → Suggestions) is a separate opt-in, off even with the assistant on: when on, it sends your unsent
+  draft, the last few messages and the memories shared with that chatbot each time you pause typing. With the
+  free allowance, requests pass through OmniMemory's server, which keeps only hashed weekly counts. Never sent: private
   memories, memories not shared with any chatbot, memories switched off for AI, deleted ones, and anything that
   looks like a password (lines like that are also cut from a chat before sending). Google's terms for the key
   apply (free keys may be used to improve Google's products). Your own key is stored unencrypted in the

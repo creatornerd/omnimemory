@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>OmniMemory troubleshooting</title>
     <meta name="description" content="Fixes for common OmniMemory problems: the Memory button, adding memories to a chat, sync with ChatGPT, Claude and Gemini, repeats, and the AI assistant." />
+    <link rel="canonical" href="https://omnimemory.vercel.app/troubleshooting" />
+    <meta property="og:title" content="OmniMemory troubleshooting" />
+    <meta property="og:url" content="https://omnimemory.vercel.app/troubleshooting" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OmniMemory" />
+    <meta property="og:image" content="https://omnimemory.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="OmniMemory: one memory for ChatGPT, Claude and Gemini" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
     <script>
       try {
@@ -66,7 +76,7 @@
           <li><strong>Check the sharing switch.</strong> If “Sharing paused” shows at the bottom of the dashboard’s sidebar, chatbots get nothing and nothing syncs until you turn it back on.</li>
           <li><strong>Update OmniMemory.</strong> Chatbot sites change without warning, and an update may already fix it.</li>
         </ol>
-        <p>Jump to: <a href="#button">The Memory button</a> · <a href="#adding">Adding to a chat</a> · <a href="#sync">Sync</a> · <a href="#gemini">Gemini</a> · <a href="#down">Is the chatbot down?</a> · <a href="#repeats">Repeats and missing memories</a> · <a href="#assistant">The AI assistant</a> · <a href="#help">Still stuck</a></p>
+        <p>Jump to: <a href="#button">The Memory button</a> · <a href="#adding">Adding to a chat</a> · <a href="#sync">Sync</a> · <a href="#gemini">Gemini</a> · <a href="#down">Is the chatbot down?</a> · <a href="#repeats">Repeats and missing memories</a> · <a href="#assistant">The AI assistant</a> · <a href="#own-key">Your own Gemini key</a> · <a href="#help">Still stuck</a></p>
 
         <h2 id="button">The Memory button doesn’t show up</h2>
         <ul>
@@ -119,10 +129,21 @@
         <h2 id="assistant">The AI assistant isn’t answering</h2>
         <ul>
           <li>It’s off until you turn it on in Settings → AI assistant.</li>
-          <li>The free version allows 10 AI actions a day. After that, wait until tomorrow or add your own Gemini API key.</li>
+          <li>The free version allows 15 AI actions a week, starting again each Monday. After that, wait for Monday or add your own Gemini API key.</li>
+          <li>If it says the free allowance is busy, the shared key has hit Google’s own limit for the day. Try again later, or add your own Gemini API key.</li>
           <li>If you use your own key and get an error, check the key is correct and still active in your Google account.</li>
+          <li>Suggestions on chatbot pages match words unless you also turn on “Pick them with AI” in Settings → Suggestions. It’s a separate switch because it sends what you’re typing to Gemini.</li>
           <li>Everything else in OmniMemory works without the assistant.</li>
         </ul>
+
+        <h2 id="own-key">Getting your own Gemini API key</h2>
+        <p>With your own key there’s no weekly limit, and requests go straight from your browser to Google.</p>
+        <ol>
+          <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio’s API keys page</a> and sign in with your Google account.</li>
+          <li>Press <strong>Create API key</strong> and copy the key.</li>
+          <li>In OmniMemory, go to Settings → AI assistant, paste it into the key box and press <strong>Save key</strong>. OmniMemory checks that it works before saving it.</li>
+        </ol>
+        <p>Keep your key private, like a password. Google’s terms for the key apply, and on Google’s free tier what you send may be used to improve Google’s products. Untick “Remember on this device” to keep the key only until you close Chrome.</p>
 
         <h2 id="help">Still stuck?</h2>
         <p>Open an issue on <a href="https://github.com/creatornerd/omnimemory/issues" target="_blank" rel="noopener">GitHub</a> or email <a href="mailto:ahaan.hossain@yahoo.com">ahaan.hossain@yahoo.com</a>. Say which chatbot and browser you’re using and copy the exact message you saw. Please don’t include your memories, passwords or anything private.</p>

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { SHARED_DAILY_LIMIT, TRASH_RETENTION_DAYS } from '../core';
+import { SHARED_WEEKLY_LIMIT, TRASH_RETENTION_DAYS } from '../core';
 import { HelpTip } from '../ui/components/HelpTip';
 
 /**
@@ -65,7 +65,7 @@ const HELP = {
   },
   'assistant.page': {
     title: 'Assistant',
-    body: `Ask in plain words to add, change or remove memories, even several at once. It shows each change with a tick box, and nothing changes until you press Apply. It uses Gemini: ${SHARED_DAILY_LIMIT} free actions a day, or unlimited with your own key. Private memories are never sent.`,
+    body: `Ask in plain words to add, change or remove memories, even several at once. It shows each change with a tick box, and nothing changes until you press Apply. It uses Gemini: ${SHARED_WEEKLY_LIMIT} free actions a week, or unlimited with your own key. Private memories are never sent.`,
   },
   'trash.page': {
     title: 'Recently deleted',

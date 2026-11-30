@@ -171,7 +171,7 @@ async function dispatch(request: Request, site: SiteId, deps: RouterDeps): Promi
         return { items: [], by: 'words' } satisfies FitResult;
       }
       const byId = new Map(shareable.map((memory) => [memory.id, memory]));
-      const assistant = settings.aiMatching ? deps.assistant?.(settings) : null;
+      const assistant = settings.aiMatchingOptIn ? deps.assistant?.(settings) : null;
       const key = [site, assistant ? 'ai' : 'words', libraryStamp(shareable), draft, recent].join('\u0000');
       const now = Date.now();
       for (const [k, entry] of fitCache) if (now - entry.at > FIT_CACHE_MS) fitCache.delete(k);

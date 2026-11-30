@@ -161,7 +161,10 @@ export class MemoryService {
   // ── Settings ───────────────────────────────────────────────────────────
 
   async getSettings(): Promise<Settings> {
-    const stored = await this.backend.getSettings();
+    const saved = await this.backend.getSettings();
+    // "aiMatching" was on by default; its replacement, aiMatchingOptIn, starts
+    // off for everyone, so drop the old value rather than carry it over.
+    const { aiMatching: _legacy, ...stored } = (saved ?? {}) as Partial<Settings> & { aiMatching?: unknown };
     return {
       ...DEFAULT_SETTINGS,
       ...stored,
@@ -176,30 +179,31 @@ export class MemoryService {
     };
   }
 
-  /** AI actions used today with OmniMemory's shared key (see shared/platform.ts). */
   /**
-   * Today's use of the shared key: "actions" are what the user asked for
-   * (the daily allowance); "picks" are the quick automatic checks for
-   * memories that fit a message, counted apart with their own cap.
+   * This week's use of the free AI allowance (see shared/platform.ts):
+   * "actions" are what the user asked for; "picks" are the quick automatic
+   * checks for memories that fit a message, counted apart with their own
+   * cap. Only for showing what's left: the server's count is the one that
+   * holds. Weeks start Monday 00:00 UTC, as on the server.
    */
-  async getAiUsage(kind: 'actions' | 'picks' = 'actions'): Promise<{ day: string; count: number }> {
-    const today = localDay(this.now());
+  async getAiUsage(kind: 'actions' | 'picks' = 'actions'): Promise<{ week: string; count: number }> {
+    const week = utcWeekStart(this.now());
     try {
       const stored = JSON.parse((await this.backend.getSecret(kind === 'picks' ? 'ai-picks' : 'ai-usage')) ?? '{}') as {
-        day?: unknown;
+        week?: unknown;
         count?: unknown;
       };
-      if (stored.day === today && typeof stored.count === 'number') return { day: today, count: stored.count };
+      if (stored.week === week && typeof stored.count === 'number') return { week, count: stored.count };
     } catch {
-      // unreadable: start the day fresh
+      // unreadable: start the week fresh
     }
-    return { day: today, count: 0 };
+    return { week, count: 0 };
   }
 
   async recordAiUse(kind: 'actions' | 'picks' = 'actions'): Promise<number> {
     const usage = await this.getAiUsage(kind);
     const count = usage.count + 1;
-    await this.backend.putSecret(kind === 'picks' ? 'ai-picks' : 'ai-usage', JSON.stringify({ day: usage.day, count }));
+    await this.backend.putSecret(kind === 'picks' ? 'ai-picks' : 'ai-usage', JSON.stringify({ week: usage.week, count }));
     // Picks aren't shown anywhere, so they don't redraw every page.
     if (kind === 'actions') this.onChange();
     return count;
@@ -514,8 +518,9 @@ export class MemoryService {
   }
 }
 
-/** "2026-11-16" in the user's own time zone, so the daily allowance resets at their midnight. */
-function localDay(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+/** "2026-11-23": the Monday (UTC) that starts the week `date` is in, matching the allowance server. */
+export function utcWeekStart(date: Date): string {
+  const monday = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  return monday.toISOString().slice(0, 10);
 }

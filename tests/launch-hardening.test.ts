@@ -36,12 +36,15 @@ describe('AI privacy: only what the user would expect', () => {
 });
 
 describe('free AI allowance', () => {
-  it('counts actions per day and starts again the next day', async () => {
-    const h = createHarness('2026-11-16T09:00:00');
+  it('counts actions per week and starts again on Monday', async () => {
+    // Monday 16 November 2026, midday UTC.
+    const h = createHarness('2026-11-16T12:00:00Z');
     expect((await h.service.getAiUsage()).count).toBe(0);
     for (let i = 0; i < 3; i += 1) await h.service.recordAiUse();
     expect((await h.service.getAiUsage()).count).toBe(3);
-    h.advanceDays(1);
+    h.advanceDays(6); // Sunday: same week
+    expect((await h.service.getAiUsage()).count).toBe(3);
+    h.advanceDays(1); // the next Monday
     expect((await h.service.getAiUsage()).count).toBe(0);
   });
 });

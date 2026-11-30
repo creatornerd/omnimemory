@@ -9,6 +9,8 @@
  * Nothing here ever submits the message.
  */
 
+import { CONTEXT_FOOTER, CONTEXT_HEADER } from '../core/context';
+
 export type InsertStrategy = 'paste' | 'execCommand' | 'beforeinput';
 
 export function isTextControl(el: Element): el is HTMLTextAreaElement | HTMLInputElement {
@@ -33,16 +35,74 @@ function countOccurrences(haystack: string, needle: string): number {
 const settle = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const nextFrame = () => settle(60);
 
+/**
+ * The memory lines of a context block that aren't in `draft`'s block yet,
+ * when `draft` already has one: new memories go into that block rather
+ * than a second block above it. Null when there's no block to add to.
+ */
+export function linesToMerge(draft: string, text: string): string[] | null {
+  if (!text.startsWith(CONTEXT_HEADER) || !text.endsWith(CONTEXT_FOOTER)) return null;
+  const start = draft.indexOf(CONTEXT_HEADER);
+  const end = start < 0 ? -1 : draft.indexOf(CONTEXT_FOOTER, start);
+  if (end < 0) return null;
+  const present = normalize(draft.slice(start, end));
+  return text
+    .slice(CONTEXT_HEADER.length, -CONTEXT_FOOTER.length)
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !present.includes(normalize(line)));
+}
+
+/** The context block goes first, and what you typed follows on the very next line. */
+export function withContext(draft: string, text: string): string {
+  const typed = draft.replace(/^\s+/, '');
+  return `${text}\n${typed}`;
+}
+
 /** <textarea>: set the value through the native setter so React/Vue notice. */
-function insertIntoTextControl(el: HTMLTextAreaElement | HTMLInputElement, text: string): void {
+function setValue(el: HTMLTextAreaElement | HTMLInputElement, next: string, caret: number): void {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
-  const next = el.value.trim() ? `${text}\n\n${el.value}` : `${text}\n\n`;
   if (setter) setter.call(el, next);
   else el.value = next;
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.focus();
-  el.setSelectionRange(next.length, next.length);
+  el.setSelectionRange(caret, caret);
+}
+
+function insertIntoTextControl(el: HTMLTextAreaElement | HTMLInputElement, text: string): void {
+  const merge = linesToMerge(el.value, text);
+  if (merge) {
+    if (merge.length === 0) return;
+    const at = el.value.indexOf(CONTEXT_FOOTER, el.value.indexOf(CONTEXT_HEADER));
+    const next = `${el.value.slice(0, at)}${merge.join('\n')}\n${el.value.slice(at)}`;
+    setValue(el, next, next.length);
+    return;
+  }
+  const next = withContext(el.value, text);
+  setValue(el, next, next.length);
+}
+
+/** Where the first block's footer starts in a rich-text box. */
+function findFooter(root: HTMLElement): { node: Text; offset: number } | null {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let header = false;
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    if (node.data.includes(CONTEXT_HEADER.slice(0, 30))) header = true;
+    const offset = node.data.indexOf(CONTEXT_FOOTER);
+    if (header && offset >= 0) return { node, offset };
+  }
+  return null;
+}
+
+function caretAt(node: Text, offset: number): void {
+  const selection = window.getSelection();
+  if (!selection) return;
+  const range = document.createRange();
+  range.setStart(node, offset);
+  range.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(range);
 }
 
 function placeCaret(el: HTMLElement, where: 'start' | 'end'): void {
@@ -108,7 +168,11 @@ export interface InsertOptions {
  * Resolves true only when the text is verifiably in the composer.
  */
 export async function insertText(el: HTMLElement, text: string, options: InsertOptions): Promise<boolean> {
-  const probe = normalize(options.probe);
+  // Adding to a block that's already there: only its new lines go in, just
+  // above its "[End of context]".
+  const merge = linesToMerge(readComposerText(el), text);
+  if (merge && merge.length === 0) return true; // all of them are in already
+  const probe = normalize(merge ? merge[merge.length - 1] : options.probe);
   const read = () => normalize(readComposerText(options.refind() ?? el));
   const before = countOccurrences(read(), probe);
   const verified = () => countOccurrences(read(), probe) > before;
@@ -121,7 +185,7 @@ export async function insertText(el: HTMLElement, text: string, options: InsertO
 
   if (!el.isContentEditable) return false;
   const hadDraft = normalize(readComposerText(el)).length > 0;
-  const payload = `${text}\n\n`;
+  const payload = merge ? `${merge.join('\n')}\n` : `${text}\n`;
 
   for (const strategy of options.strategies) {
     const target = options.refind() ?? el;
@@ -131,7 +195,10 @@ export async function insertText(el: HTMLElement, text: string, options: InsertO
     // text lands wherever the caret used to be.
     target.focus();
     await settle(50);
-    placeCaret(target, hadDraft ? 'start' : 'end');
+    const footer = merge ? findFooter(target) : null;
+    if (merge && !footer) return false;
+    if (footer) caretAt(footer.node, footer.offset);
+    else placeCaret(target, hadDraft ? 'start' : 'end');
     await settle(40);
 
     if (strategy === 'paste') tryPaste(target, payload);

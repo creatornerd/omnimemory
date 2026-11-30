@@ -134,8 +134,12 @@
 .om-flash {
   position: fixed;
   z-index: 2147483000;
-  max-width: 300px;
+  height: 28px;
   padding: 7px 10px;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-radius: 8px;
   background: var(--ink);
   color: var(--bg);
@@ -195,14 +199,6 @@
 .om-fit-count {
   flex: none;
   font-weight: 500;
-}
-
-.om-fit-list {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--ink-2);
 }
 
 .om-fit .om-fit-add {

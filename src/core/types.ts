@@ -117,9 +117,11 @@ export interface Settings {
   /**
    * With the AI on, pick the memories that fit what's being typed on a
    * chatbot page by asking Gemini (the draft and recent messages are sent).
-   * Off: the panel matches words on this device only.
+   * Off: the panel matches words on this device only. A separate opt-in from
+   * aiEnabled: wanting help tidying memories doesn't mean wanting unfinished
+   * messages sent to Google.
    */
-  aiMatching: boolean;
+  aiMatchingOptIn: boolean;
 }
 
 /** A settings change. Per-chatbot switches can be changed one at a time. */
@@ -148,7 +150,8 @@ export const DEFAULT_SETTINGS: Settings = {
   siteSync: { chatgpt: false, claude: false, gemini: false },
   syncInBackground: true,
   aiEnabled: false,
-  aiMatching: true,
+  // Its own opt-in, even with the AI on: it sends what's being typed.
+  aiMatchingOptIn: false,
 };
 
 /** Fields a caller may supply when creating a memory. */

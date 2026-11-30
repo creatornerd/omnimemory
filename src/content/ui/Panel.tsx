@@ -36,7 +36,8 @@ import { SITES } from '../../shared/sites';
 import type { SiteAdapter } from '../adapters';
 import { send } from '../bridge';
 import { copyText } from '../clipboard';
-import { inMessage, useDraft, useFit } from './fit';
+import { inMessage, ownWords, useDraft, useFit } from './fit';
+import { memoriesIn } from './veil';
 import { Mark } from './Mark';
 
 interface PanelProps {
@@ -607,10 +608,10 @@ function contextLines(text: string): string[] {
     .map((line) => line.slice(2));
 }
 
-/** The message box's text, kept current while the preview is showing. */
 /**
  * A picture of the message as it will be once "Add" is pressed: the ticked
- * memories go in above whatever is already typed. "Exact text" shows the
+ * memories go in above whatever is already typed, joining any memories
+ * added to it before (one block, not two). "Exact text" shows the
  * plain text that is inserted (or copied), word for word.
  */
 function MessagePreview({
@@ -626,8 +627,10 @@ function MessagePreview({
   exact: boolean;
   onToggleExact: () => void;
 }) {
-  const draftText = useDraft(adapter).replace(/\s+/g, ' ').trim();
-  const lines = contextLines(text);
+  const draft = useDraft(adapter);
+  const draftText = ownWords(draft);
+  const already = memoriesIn(draft);
+  const lines = [...already, ...contextLines(text).filter((line) => !already.includes(line))];
   return (
     <div className="om-msg-wrap">
       <div className="om-section-row om-msg-head">

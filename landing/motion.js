@@ -4,7 +4,7 @@
  * The page's HTML already shows each picture in its finished state, so with
  * JavaScript off, or "reduce motion" turned on, nothing moves and nothing is
  * missing. Each step plays when it scrolls into view and repeats slowly while
- * it stays there; the hero plays once.
+ * it stays there.
  */
 (function () {
   if (!('IntersectionObserver' in window)) return;
@@ -169,33 +169,160 @@
       };
     },
 
-    // The chat panel: suggested memories are ticked by you, and the preview
-    // shows them going in above what you typed.
-    hero: function (root) {
-      var items = Array.prototype.slice.call(root.querySelectorAll('.tray-item[data-line]'));
-      var preview = root.querySelector('[data-preview]');
-      var lines = root.querySelectorAll('.tp-line');
-      var hint = root.querySelector('[data-hint]');
-      var btn = root.querySelector('[data-btn]');
-      function state(n) {
-        items.forEach(function (item, index) { item.classList.toggle('on', index < n); });
-        lines.forEach(function (line, index) { line.classList.toggle('out', index >= n); });
-        preview.classList.toggle('closed', n === 0);
-        hint.textContent = n ? '' : 'Tick memories to add them';
-        btn.textContent = n ? 'Add ' + n + ' to message' : 'Add to message';
-        btn.classList.toggle('dim', !n);
+    // The dashboard's Home page when a memory is saved on a chatbot (here, on
+    // Gemini): it appears at the top of Recently used, every count and chart
+    // updates, each synced chatbot shows the change waiting, then sync writes
+    // it and the chatbot is in sync again, using a few more characters.
+    dash: function (root) {
+      var fresh = root.querySelector('[data-new]');
+      var old = root.querySelector('[data-old]');
+      var totals = root.querySelectorAll('[data-total], [data-total-nav]');
+      var bots = Array.prototype.slice.call(root.querySelectorAll('[data-bot]'));
+      var cats = root.querySelectorAll('.dash-cat');
+      var segs = root.querySelectorAll('.dash-stack span');
+      var legend = root.querySelectorAll('.dash-legend-item');
+      function counts(which) {
+        var key = which === 'a' ? 'data-a' : 'data-b';
+        totals.forEach(function (el) { el.textContent = which === 'a' ? '8' : '7'; });
+        var max = 1;
+        cats.forEach(function (cat) { max = Math.max(max, Number(cat.getAttribute(key))); });
+        cats.forEach(function (cat) {
+          var n = Number(cat.getAttribute(key));
+          cat.querySelector('[data-num]').textContent = n;
+          cat.querySelector('[data-fill]').style.width = (n / max) * 100 + '%';
+        });
+        var total = 0;
+        segs.forEach(function (seg) { total += Number(seg.getAttribute(key)); });
+        segs.forEach(function (seg) { seg.style.width = (Number(seg.getAttribute(key)) / total) * 100 + '%'; });
+        legend.forEach(function (item) { item.querySelector('[data-num]').textContent = item.getAttribute(key); });
+        bots.forEach(function (bot) {
+          var shared = bot.querySelector('[data-shared]');
+          shared.textContent = shared.getAttribute(key);
+        });
+      }
+      // What each chatbot's own memory holds: only changes once sync writes.
+      function written(bot, which) {
+        var key = which === 'a' ? 'data-a' : 'data-b';
+        var used = bot.querySelector('[data-used]');
+        var fill = bot.querySelector('[data-fill]');
+        if (used) used.textContent = used.getAttribute(key);
+        if (fill) fill.style.width = fill.getAttribute(key) + '%';
+      }
+      function badge(bot, kind, text) {
+        var el = bot.querySelector('[data-badge]');
+        el.className = 'badge badge-' + kind;
+        el.textContent = text;
       }
       return {
-        once: true,
-        reset: function () { state(0); },
-        steps: function () {
-          return [
-            [800, function () { state(1); }],
-            [550, function () { state(2); }],
-            [600, function () { press(btn); }],
-          ];
+        threshold: 0.3,
+        reset: function () {
+          // Jump back to the start without animating; only the save moves.
+          root.classList.add('dash-still');
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () { root.classList.remove('dash-still'); });
+          });
+          fresh.classList.add('closed');
+          fresh.classList.remove('fresh');
+          show(old, true);
+          counts('b');
+          bots.forEach(function (bot) {
+            written(bot, 'b');
+            badge(bot, 'ok', 'In sync · 2h ago');
+          });
         },
-        finish: function () { state(items.length); },
+        steps: function () {
+          var list = [
+            [1500, function () {
+              fresh.classList.remove('closed');
+              fresh.classList.add('fresh');
+              show(old, false);
+              counts('a');
+              bots.forEach(function (bot) { badge(bot, 'warn', '1 change waiting'); });
+            }],
+          ];
+          bots.forEach(function (bot, index) {
+            list.push([index ? 550 : 1500, function () {
+              badge(bot, 'ok', 'In sync · just now');
+              written(bot, 'a');
+            }]);
+          });
+          list.push([1400, function () { fresh.classList.remove('fresh'); }]);
+          list.push([3600, function () {}]);
+          return list;
+        },
+        finish: function () {
+          fresh.classList.remove('closed', 'fresh');
+          show(old, false);
+          counts('a');
+          bots.forEach(function (bot) {
+            written(bot, 'a');
+            badge(bot, 'ok', 'In sync · just now');
+          });
+        },
+      };
+    },
+
+    // What the extension does as you type: memories that fit show up as a
+    // small chip by the Memory button; Add puts them in as a compact card,
+    // right above what you typed. Each pass is on the next chatbot: the
+    // same memories work on all three.
+    hero: function (root) {
+      var draft = root.querySelector('[data-type]');
+      var fit = root.querySelector('[data-fit]');
+      var add = root.querySelector('[data-add]');
+      var slot = root.querySelector('[data-slot]');
+      var flash = root.querySelector('[data-flash]');
+      var host = root.querySelector('[data-host]');
+      var logos = root.querySelectorAll('[data-logo]');
+      var text = draft.textContent.trim();
+      var sites = [
+        ['chatgpt', 'chatgpt.com'],
+        ['claude', 'claude.ai'],
+        ['gemini', 'gemini.google.com'],
+      ];
+      var turn = 0;
+      function site(index) {
+        host.textContent = sites[index][1];
+        logos.forEach(function (logo) {
+          // An attribute, not .hidden: the ChatGPT logo is an <svg>.
+          logo.toggleAttribute('hidden', logo.getAttribute('data-logo') !== sites[index][0]);
+        });
+      }
+      return {
+        reset: function () {
+          site(turn % sites.length);
+          draft.textContent = '';
+          draft.classList.add('typing');
+          show(fit, true);
+          fit.classList.add('out');
+          slot.classList.add('closed');
+          show(flash, false);
+        },
+        steps: function () {
+          var list = [];
+          for (var i = 1; i <= text.length; i += 1) {
+            list.push([i === 1 ? 900 : 36, (function (n) {
+              return function () { draft.textContent = text.slice(0, n); };
+            })(i)]);
+          }
+          list.push([650, function () { fit.classList.remove('out'); }]);
+          list.push([1200, function () { press(add); }]);
+          list.push([200, function () {
+            show(fit, false);
+            slot.classList.remove('closed');
+            show(flash, true);
+          }]);
+          list.push([2200, function () { show(flash, false); }]);
+          list.push([2400, function () { turn += 1; }]);
+          return list;
+        },
+        finish: function () {
+          draft.textContent = text;
+          draft.classList.remove('typing');
+          show(fit, false);
+          slot.classList.remove('closed');
+          show(flash, false);
+        },
       };
     },
   };
@@ -227,7 +354,8 @@
         if (visible && !cancel && !(anim.once && played)) play();
         else if (!visible && cancel) stop();
       },
-      { threshold: 0.6 },
+      // Tall pictures (the dashboard on a phone) never get to 60% on screen.
+      { threshold: anim.threshold || 0.6 },
     ).observe(root);
   });
 })();

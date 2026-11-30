@@ -1,4 +1,8 @@
 {
-  "cleanUrls": true,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/index.html", "destination": "/", "permanent": true },
+    { "source": "/:page(about|privacy|terms|troubleshooting).html", "destination": "/:page", "permanent": true }
+  ],
+  "rewrites": [{ "source": "/:page(about|privacy|terms|troubleshooting)", "destination": "/:page.html" }]
 }
