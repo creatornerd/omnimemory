@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, ExternalLink, KeyRound, Sparkles } from 'lucide-react';
+import { CheckCircle2, FlaskConical, KeyRound, Sparkles } from 'lucide-react';
 import { AI_MODEL_LABEL, CHAT_MODEL_LABEL, pingRequest } from '../core';
 import { onChange } from '../shared/change-bus';
 import { generateJson } from '../shared/gemini';
-import { HAS_SHARED_AI, aiKey, aiStatus, setSessionAiKey, type AiKeySource } from '../shared/platform';
+import { HAS_SHARED_AI, aiKey, aiStatus, applyTesterCode, removeTesterCode, setSessionAiKey } from '../shared/platform';
 import { Button, Notice, Toggle } from '../ui/components/primitives';
 import { useToast } from '../ui/components/Toast';
 import type { Store } from '../ui/hooks/useStore';
@@ -12,7 +12,7 @@ import type { Store } from '../ui/hooks/useStore';
 export function AiSettings({ store }: { store: Store }) {
   const { service, settings } = store;
   const toast = useToast();
-  const [status, setStatus] = useState<{ source: AiKeySource | null; used: number; limit: number } | null>(null);
+  const [status, setStatus] = useState<Awaited<ReturnType<typeof aiStatus>> | null>(null);
   const [ownTail, setOwnTail] = useState('');
   const [draft, setDraft] = useState('');
   const [remember, setRemember] = useState(true);
@@ -92,7 +92,19 @@ export function AiSettings({ store }: { store: Store }) {
         />
       </div>
 
-      {status?.source === 'shared' && (
+      {status?.source === 'shared' && status.testerUntil && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs">
+          <FlaskConical size={14} className="text-ok" />
+          <span className="flex-1">
+            Tester code · <strong>no limits</strong> until {new Date(status.testerUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}
+          </span>
+          <Button size="sm" variant="ghost" onClick={() => void removeTesterCode()}>
+            Remove
+          </Button>
+        </div>
+      )}
+
+      {status?.source === 'shared' && !status.testerUntil && (
         <div className="flex items-center gap-3 rounded-lg border border-line px-3 py-2 text-xs">
           <span className="flex-1">
             Free allowance: <strong>{left}</strong> of {status.limit} AI actions left this week (resets Monday)
@@ -102,6 +114,8 @@ export function AiSettings({ store }: { store: Store }) {
           </div>
         </div>
       )}
+
+      {status?.source === 'shared' && !status.testerUntil && <TesterCodeForm />}
 
       {own ? (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-2 text-xs">
@@ -142,14 +156,6 @@ export function AiSettings({ store }: { store: Store }) {
             <Button type="submit" variant="primary" size="sm" disabled={busy || !draft.trim()}>
               {busy ? 'Checking…' : 'Save key'}
             </Button>
-            <a
-              href="https://aistudio.google.com/apikey"
-              target="_blank"
-              rel="noreferrer noopener"
-              className="flex items-center gap-1 text-xs text-ink-2 hover:text-ink"
-            >
-              Get a key <ExternalLink size={11} />
-            </a>
           </div>
           <label className="flex items-center gap-1.5 text-xs text-ink-2">
             <input
@@ -177,5 +183,55 @@ export function AiSettings({ store }: { store: Store }) {
         </p>
       </Notice>
     </div>
+  );
+}
+
+/** "Have a tester code?": paste a code from OmniMemory to lift the free allowance's limits until it expires. */
+function TesterCodeForm() {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-brand hover:underline">
+        Have a tester code?
+      </button>
+    );
+  }
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!code.trim()) return;
+        setBusy(true);
+        void applyTesterCode(code)
+          .then((until) => {
+            setCode('');
+            setOpen(false);
+            toast(`Tester code added. No limits until ${new Date(until).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}.`);
+          })
+          .catch((error: unknown) => toast((error as Error).message))
+          .finally(() => setBusy(false));
+      }}
+    >
+      <input
+        autoComplete="off"
+        spellCheck={false}
+        value={code}
+        onChange={(event) => setCode(event.target.value)}
+        placeholder="Paste your tester code"
+        aria-label="Tester code"
+        className="field h-8 min-w-0 flex-1 font-mono text-xs uppercase"
+      />
+      <Button size="sm" type="submit" disabled={busy || !code.trim()}>
+        {busy ? 'Checking…' : 'Use code'}
+      </Button>
+      <Button size="sm" variant="ghost" type="button" onClick={() => setOpen(false)}>
+        Cancel
+      </Button>
+    </form>
   );
 }

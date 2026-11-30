@@ -27,6 +27,8 @@ export interface SharedAuth {
   install: string;
   /** "pick": a quick automatic check, counted apart from what the user asked for. */
   kind: 'action' | 'pick';
+  /** A tester code, which lifts the server's limits until it expires. */
+  code?: string;
 }
 
 export type Auth = string | SharedAuth;
@@ -173,8 +175,41 @@ function target(request: GeminiRequest, auth: Auth, model: string): { url: strin
   return {
     url: auth.url,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, kind: auth.kind, install: auth.install, request }),
+    body: JSON.stringify({ model, kind: auth.kind, install: auth.install, ...(auth.code ? { code: auth.code } : {}), request }),
   };
+}
+
+/** The one place this file reaches the network. */
+function post(url: string, headers: Record<string, string>, body: string, signal: AbortSignal): Promise<Response> {
+  return fetch(url, {
+    method: 'POST',
+    headers,
+    body,
+    signal,
+    credentials: 'omit',
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
+  });
+}
+
+/**
+ * Ask OmniMemory's server whether a tester code is valid. Resolves to its
+ * expiry time, or null when it isn't a code (or has expired).
+ */
+export async function checkTesterCode(url: string, code: string): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const response = await post(url, { 'Content-Type': 'application/json' }, JSON.stringify({ check: 'code', code: code.trim() }), controller.signal);
+    const body = (await response.json().catch(() => null)) as { tester?: unknown; until?: unknown } | null;
+    if (!response.ok) throw new AiError('Couldn’t check the code just now. Try again in a minute.');
+    return body?.tester === true && typeof body.until === 'string' ? body.until : null;
+  } catch (error) {
+    if (error instanceof AiError) throw error;
+    throw new AiError('Couldn’t reach OmniMemory to check the code. Check your connection.');
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function generateOnce(request: GeminiRequest, auth: Auth, model: string, timeoutMs = TIMEOUT_MS): Promise<unknown> {
@@ -183,15 +218,7 @@ async function generateOnce(request: GeminiRequest, auth: Auth, model: string, t
   const { url, headers, body: payload } = target(request, auth, model);
   let response: Response;
   try {
-    response = await fetch(url, {
-      method: 'POST',
-      headers,
-      body: payload,
-      signal: controller.signal,
-      credentials: 'omit',
-      cache: 'no-store',
-      referrerPolicy: 'no-referrer',
-    });
+    response = await post(url, headers, payload, controller.signal);
   } catch {
     // Both may be passing (a stalled request, a dropped connection), so try again.
     throw new AiError(

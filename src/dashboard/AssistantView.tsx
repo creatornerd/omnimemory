@@ -100,7 +100,9 @@ export function AssistantView({ store }: { store: Store }) {
   useEffect(() => {
     const load = () =>
       void aiStatus().then((status) =>
-        setAllowance(status.source === 'shared' ? { left: Math.max(0, status.limit - status.used), limit: status.limit } : null),
+        setAllowance(
+          status.source === 'shared' && !status.testerUntil ? { left: Math.max(0, status.limit - status.used), limit: status.limit } : null,
+        ),
       );
     load();
     return onChange(load);

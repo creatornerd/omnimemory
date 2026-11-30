@@ -25,6 +25,11 @@
  * install id and IP address and dropped after about a week; prompts and answers
  * are passed through, never logged or kept.
  *
+ * Tester codes (TESTER_CODES, "CODE@2026-12-13T00:00:00Z", comma-separated)
+ * lift every limit above for whoever pastes one into the extension, until
+ * the code's own expiry time. After that the code is simply ignored. Google's
+ * own quota for the key still applies.
+ *
  * Only requests from extension pages are answered (the Origin header), and
  * only the two Gemini models OmniMemory uses. A script can fake an Origin,
  * which is why the limits above, not the Origin check, are what protect the key.
@@ -59,6 +64,24 @@ export interface Env {
   GLOBAL_DAILY_LIMIT?: string;
   /** Comma-separated extension origins, e.g. chrome-extension://abc…; unset allows any extension page. */
   ALLOWED_ORIGINS?: string;
+  /** Comma-separated "CODE@expiry" pairs; each code lifts the limits until its expiry (ISO time). */
+  TESTER_CODES?: string;
+}
+
+/** When `code` is a tester code that hasn't expired, its expiry; otherwise null. */
+export function testerUntil(code: unknown, env: Env, now: Date = new Date()): Date | null {
+  if (typeof code !== 'string') return null;
+  const wanted = code.trim().toUpperCase();
+  if (wanted.length < 12 || wanted.length > 64) return null;
+  for (const entry of (env.TESTER_CODES ?? '').split(',')) {
+    const at = entry.lastIndexOf('@');
+    if (at < 1) continue;
+    const name = entry.slice(0, at).trim().toUpperCase();
+    const until = new Date(entry.slice(at + 1).trim());
+    if (Number.isNaN(until.getTime()) || name !== wanted) continue;
+    return until > now ? until : null;
+  }
+  return null;
 }
 
 // ── Counters ───────────────────────────────────────────────────────────────
@@ -228,6 +251,12 @@ export function createHandler(env: Env, counter: Counter, fetchImpl: typeof fetc
       return Response.json({ error: { message: 'Bad request' } }, { status: 400, headers: cors });
     }
     if (!isRecord(body)) return Response.json({ error: { message: 'Bad request' } }, { status: 400, headers: cors });
+    const now = new Date();
+    const tester = testerUntil(body.code, env, now);
+    // The extension checks a code when it's pasted in, before using it.
+    if (body.check === 'code') {
+      return Response.json({ tester: tester !== null, until: tester?.toISOString() ?? null }, { headers: cors });
+    }
     const model = body.model;
     const kind: Kind = body.kind === 'pick' ? 'pick' : 'action';
     const install = typeof body.install === 'string' && /^[a-z0-9-]{16,64}$/i.test(body.install) ? body.install : null;
@@ -236,7 +265,6 @@ export function createHandler(env: Env, counter: Counter, fetchImpl: typeof fetc
       return Response.json({ error: { message: 'Bad request' } }, { status: 400, headers: cors });
     }
 
-    const now = new Date();
     const day = now.toISOString().slice(0, 10);
     const week = weekStart(now);
     // Counted under a one-way hash: the store never holds an IP address or install id.
@@ -247,34 +275,37 @@ export function createHandler(env: Env, counter: Counter, fetchImpl: typeof fetc
     };
     const counted: string[] = [];
     const takeBack = () => Promise.all(counted.map((key) => counter.decr(key).catch(() => undefined)));
-    try {
-      const own = await counter.incr(keys.install, WEEK_TTL);
-      counted.push(keys.install);
-      if (own > LIMITS.install[kind]) {
+    // A valid tester code skips every limit (and isn't counted).
+    if (!tester) {
+      try {
+        const own = await counter.incr(keys.install, WEEK_TTL);
+        counted.push(keys.install);
+        if (own > LIMITS.install[kind]) {
+          await takeBack();
+          return limitReached(
+            kind === 'pick'
+              ? 'This week’s automatic suggestions are used up.'
+              : `You’ve used this week’s ${LIMITS.install.action} free AI actions.`,
+            cors,
+          );
+        }
+        const ip = await counter.incr(keys.ip, WEEK_TTL);
+        counted.push(keys.ip);
+        const all = await counter.incr(keys.global, DAY_TTL);
+        counted.push(keys.global);
+        if (ip > LIMITS.ip[kind] || all > globalLimit) {
+          await takeBack();
+          return limitReached(
+            all > globalLimit ? 'The free AI allowance is used up for today.' : 'The free AI allowance is used up for this week.',
+            cors,
+          );
+        }
+      } catch (error) {
+        // Better to stop than to hand out the key with no limit.
         await takeBack();
-        return limitReached(
-          kind === 'pick'
-            ? 'This week’s automatic suggestions are used up.'
-            : `You’ve used this week’s ${LIMITS.install.action} free AI actions.`,
-          cors,
-        );
+        console.error('OmniMemory AI: counter store failed', error);
+        return Response.json({ error: { message: 'Busy' } }, { status: 503, headers: cors });
       }
-      const ip = await counter.incr(keys.ip, WEEK_TTL);
-      counted.push(keys.ip);
-      const all = await counter.incr(keys.global, DAY_TTL);
-      counted.push(keys.global);
-      if (ip > LIMITS.ip[kind] || all > globalLimit) {
-        await takeBack();
-        return limitReached(
-          all > globalLimit ? 'The free AI allowance is used up for today.' : 'The free AI allowance is used up for this week.',
-          cors,
-        );
-      }
-    } catch (error) {
-      // Better to stop than to hand out the key with no limit.
-      await takeBack();
-      console.error('OmniMemory AI: counter store failed', error);
-      return Response.json({ error: { message: 'Busy' } }, { status: 503, headers: cors });
     }
 
     const controller = new AbortController();

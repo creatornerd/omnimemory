@@ -91,6 +91,13 @@ set, under one-way hashes; without Redis they're kept per function instance, whi
 another deployment, set `VITE_OMNI_AI_URL` in `.env.local` and add its origin to `connect-src` in
 `public/manifest.json`; `VITE_OMNI_AI_URL=off` builds without the allowance.
 
+**Tester codes.** The `TESTER_CODES` environment variable on Vercel holds comma-separated `CODE@expiry` pairs
+(for example `OMNI-ABCD-EFGH-JKLM@2026-12-13T00:00:00Z`). A tester pastes the code into **Settings → AI assistant →
+Have a tester code?**; the extension checks it with the server, and until the expiry time it lifts every
+OmniMemory limit (per install, per IP and the daily cap). After that the server ignores the code and the
+extension drops it. Google's own quota for the shared key still applies. Change the variable and redeploy
+`landing/` to add, replace or revoke codes.
+
 1. Open `chrome://extensions`.
 2. Turn on **Developer mode** (top right).
 3. Click **Load unpacked** and choose the `dist` folder in this project.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LIMITS, cleanRequest, createHandler, memoryCounter, weekStart, type Counter } from '../landing/api/ai';
+import { LIMITS, cleanRequest, createHandler, memoryCounter, testerUntil, weekStart, type Counter } from '../landing/api/ai';
 
 const ORIGIN = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop';
 const INSTALL = '0b9f2a4e-1111-4222-8333-444455556666';
@@ -143,6 +143,32 @@ describe('the free AI allowance server', () => {
     const failing = vi.fn(async () => new Response('{"error":{"message":"busy"}}', { status: 503 }));
     const handle = createHandler({ GEMINI_API_KEY: 'k' }, counter, failing as unknown as typeof fetch);
     for (let i = 0; i < LIMITS.install.action + 3; i += 1) expect((await call(handle)).status).toBe(503);
+  });
+
+  it('lets a tester code skip every limit until it expires', async () => {
+    const env = { TESTER_CODES: 'OMNI-TEST-AAAA-BBBB@2099-01-01T00:00:00Z,OMNI-OLD-CODE-0000@2020-01-01T00:00:00Z', GLOBAL_DAILY_LIMIT: '3' };
+    const { handle, upstream } = setup(memoryCounter(), env);
+    const body = (code?: string) => ({ model: 'gemini-3.5-flash-lite', kind: 'action', install: INSTALL, request: geminiRequest, ...(code ? { code } : {}) });
+    // Well past every limit (per install, per IP and overall) with the code, lower case and all.
+    for (let i = 0; i < LIMITS.install.action + 5; i += 1) expect((await call(handle, body('omni-test-aaaa-bbbb'))).status).toBe(200);
+    expect(upstream).toHaveBeenCalledTimes(LIMITS.install.action + 5);
+    // Without it, or with an expired or made-up one, the normal limits apply (overall cap of 3 here).
+    for (let i = 0; i < 3; i += 1) expect((await call(handle, body(i === 0 ? 'OMNI-OLD-CODE-0000' : 'NOT-A-REAL-CODE-1234'))).status).toBe(200);
+    expect((await call(handle, body())).status).toBe(429);
+  });
+
+  it('checks a tester code and says when it expires', async () => {
+    const env = { TESTER_CODES: 'OMNI-TEST-AAAA-BBBB@2099-01-01T00:00:00Z' };
+    const { handle, upstream } = setup(memoryCounter(), env);
+    const ok = await call(handle, { check: 'code', code: ' omni-test-aaaa-bbbb ' });
+    expect(await ok.json()).toEqual({ tester: true, until: '2099-01-01T00:00:00.000Z' });
+    const bad = await call(handle, { check: 'code', code: 'OMNI-TEST-AAAA-BBBC' });
+    expect(await bad.json()).toEqual({ tester: false, until: null });
+    expect(upstream).not.toHaveBeenCalled();
+    // A code stops working the moment it expires.
+    expect(testerUntil('OMNI-TEST-AAAA-BBBB', env, new Date('2098-12-31T23:59:59Z'))).not.toBeNull();
+    expect(testerUntil('OMNI-TEST-AAAA-BBBB', env, new Date('2099-01-01T00:00:00Z'))).toBeNull();
+    expect(testerUntil('anything', {}, new Date())).toBeNull();
   });
 
   it('refuses to hand out the key when it can’t count', async () => {

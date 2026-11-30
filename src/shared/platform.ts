@@ -4,7 +4,7 @@ import { IndexedDbBackend } from '../core/indexeddb-backend';
 import { MemoryService } from '../core/service';
 import { SyncService } from '../core/sync-service';
 import { emitChange } from './change-bus';
-import { AiError, generateJson } from './gemini';
+import { AiError, checkTesterCode, generateJson, type SharedAuth } from './gemini';
 import type { DashboardView } from './messages';
 
 /** True when running as a real extension (not the Vite dev server or tests). */
@@ -69,6 +69,49 @@ async function installId(): Promise<string> {
   }
 }
 
+const TESTER_KEY = 'omni:tester-code';
+
+/**
+ * A tester code lifts the free allowance's limits until it expires. It is
+ * checked with OmniMemory's server when pasted in, kept on this device, and
+ * dropped once its expiry time has passed.
+ */
+export async function getTesterCode(): Promise<{ code: string; until: string } | null> {
+  try {
+    const raw = isExtension()
+      ? ((await chrome.storage.local.get(TESTER_KEY))[TESTER_KEY] as { code: string; until: string } | undefined)
+      : (JSON.parse(localStorage.getItem(TESTER_KEY) ?? 'null') as { code: string; until: string } | null);
+    if (!raw || typeof raw.code !== 'string' || typeof raw.until !== 'string') return null;
+    if (Date.parse(raw.until) > Date.now()) return raw;
+    await setTesterCodeValue(null);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function setTesterCodeValue(value: { code: string; until: string } | null): Promise<void> {
+  if (isExtension()) {
+    if (value) await chrome.storage.local.set({ [TESTER_KEY]: value });
+    else await chrome.storage.local.remove(TESTER_KEY);
+  } else if (value) localStorage.setItem(TESTER_KEY, JSON.stringify(value));
+  else localStorage.removeItem(TESTER_KEY);
+  emitChange();
+}
+
+/** Check a pasted tester code with the server and keep it if it's valid. Resolves to its expiry. */
+export async function applyTesterCode(code: string): Promise<string> {
+  if (!HAS_SHARED_AI) throw new AiError('This build has no free AI allowance to unlock.');
+  const until = await checkTesterCode(SHARED_AI_URL, code);
+  if (!until) throw new AiError('That code isn’t valid, or it has expired.');
+  await setTesterCodeValue({ code: code.trim(), until });
+  return until;
+}
+
+export function removeTesterCode(): Promise<void> {
+  return setTesterCodeValue(null);
+}
+
 const SESSION_KEY = 'omni:gemini-key-session';
 
 /** A key kept only until the browser closes (never written to disk by OmniMemory). */
@@ -101,11 +144,16 @@ export async function aiKey(): Promise<{ key: string; source: 'device' | 'sessio
   return HAS_SHARED_AI ? { source: 'shared' } : null;
 }
 
-/** For the UI: where the key comes from and, for the free allowance, this week's usage. */
-export async function aiStatus(): Promise<{ source: AiKeySource | null; used: number; limit: number }> {
+/**
+ * For the UI: where the key comes from and, for the free allowance, this
+ * week's usage, or until when a tester code lifts the limits.
+ */
+export async function aiStatus(): Promise<{ source: AiKeySource | null; used: number; limit: number; testerUntil: string | null }> {
   const resolved = await aiKey();
-  const used = resolved?.source === 'shared' ? (await getService().getAiUsage()).count : 0;
-  return { source: resolved?.source ?? null, used, limit: SHARED_WEEKLY_LIMIT };
+  const shared = resolved?.source === 'shared';
+  const tester = shared ? await getTesterCode() : null;
+  const used = shared ? (await getService().getAiUsage()).count : 0;
+  return { source: resolved?.source ?? null, used, limit: SHARED_WEEKLY_LIMIT, testerUntil: tester?.until ?? null };
 }
 
 /**
@@ -124,8 +172,10 @@ export function getAssistant(settings: Settings): MemoryAssistant | null {
 
     // The free allowance: the server counts and enforces the limits. The
     // counts kept here only show how much is left; they block nothing.
-    const kind = options?.light ? 'pick' : 'action';
-    if (kind === 'action' && (await getService().getAiUsage()).count >= SHARED_WEEKLY_LIMIT) {
+    const kind: 'pick' | 'action' = options?.light ? 'pick' : 'action';
+    // A tester code lifts the limits, here and on the server.
+    const tester = await getTesterCode();
+    if (!tester && kind === 'action' && (await getService().getAiUsage()).count >= SHARED_WEEKLY_LIMIT) {
       // Spare the server a request it would refuse anyway.
       throw new AiError(
         `You’ve used this week’s ${SHARED_WEEKLY_LIMIT} free AI actions. They reset on Monday, or add your own Gemini key in Settings → AI assistant for unlimited use.`,
@@ -133,10 +183,10 @@ export function getAssistant(settings: Settings): MemoryAssistant | null {
         'limit',
       );
     }
-    if (kind === 'pick' && (await getService().getAiUsage('picks')).count >= SHARED_WEEKLY_PICKS) {
+    if (!tester && kind === 'pick' && (await getService().getAiUsage('picks')).count >= SHARED_WEEKLY_PICKS) {
       throw new AiError('This week’s automatic suggestions are used up.', false, 'limit');
     }
-    const auth = { url: SHARED_AI_URL, install: await installId(), kind } as const;
+    const auth: SharedAuth = { url: SHARED_AI_URL, install: await installId(), kind, ...(tester ? { code: tester.code } : {}) };
     let reply: unknown;
     try {
       reply = await generateJson(request, auth, model, limits);
@@ -161,7 +211,7 @@ export function getAssistant(settings: Settings): MemoryAssistant | null {
       }
       throw error;
     }
-    await getService().recordAiUse(kind === 'pick' ? 'picks' : 'actions');
+    if (!tester) await getService().recordAiUse(kind === 'pick' ? 'picks' : 'actions');
     return reply;
   });
   return assistant;
