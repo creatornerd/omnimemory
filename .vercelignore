@@ -1,0 +1,4 @@
+# Only the landing site (landing/) goes to Vercel; never upload the extension, builds or .env files.
+/*
+!/landing
+/landing/.vercel
