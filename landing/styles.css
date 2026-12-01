@@ -209,22 +209,6 @@ p {
   background: var(--subtle);
   color: var(--ink);
 }
-.btn-soon {
-  background: var(--muted);
-  color: var(--ink-2);
-  cursor: default;
-}
-.soon-tag {
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 5px;
-  background: var(--surface);
-  color: var(--ink-3);
-  font-size: 11.5px;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-}
 
 /* ── Sections ───────────────────────────────────────────── */
 
