@@ -1,5 +1,6 @@
 import {
   MemoryError,
+  OVERLAY_PARTS,
   buildContext,
   describeSensitive,
   findSensitive,
@@ -307,8 +308,11 @@ async function dispatch(request: Request, site: SiteId, deps: RouterDeps): Promi
     case 'ui/overlays':
       return (await service.getSettings()).overlays[site];
 
-    case 'ui/overlays/set':
-      return (await service.updateSettings({ overlays: { [site]: { [request.part]: request.shown } } })).overlays[site];
+    case 'ui/overlays/set': {
+      const parts = request.part === 'all' ? OVERLAY_PARTS : [request.part];
+      const change = Object.fromEntries(parts.map((part) => [part, request.shown]));
+      return (await service.updateSettings({ overlays: { [site]: change } })).overlays[site];
+    }
 
     // ── Chatbot memory sync. The site is always the sender's own site, so a
     //    page can only ever read or change its own chatbot's sync state.

@@ -236,11 +236,29 @@ describe('what shows on a chatbot page', () => {
     expect(await h.ask('gemini', { type: 'ui/overlays' })).toEqual({ button: false, fit: true, cards: false, notices: true });
   });
 
+  it('hides or shows every part at once, on the calling chatbot only', async () => {
+    const h = createHarness();
+    expect(await h.ask('claude', { type: 'ui/overlays/set', part: 'all', shown: false })).toEqual({
+      button: false,
+      fit: false,
+      cards: false,
+      notices: false,
+    });
+    expect(await h.ask('chatgpt', { type: 'ui/overlays' })).toEqual({ button: true, fit: true, cards: true, notices: true });
+    expect(await h.ask('claude', { type: 'ui/overlays/set', part: 'all', shown: true })).toEqual({
+      button: true,
+      fit: true,
+      cards: true,
+      notices: true,
+    });
+  });
+
   it('ignores parts and values it doesn’t know', async () => {
     const h = createHarness();
     await h.service.updateSettings({ overlays: { claude: { button: 'no', panel: false } as never } });
     expect((await h.service.getSettings()).overlays.claude).toEqual({ button: true, fit: true, cards: true, notices: true });
     expect(parseRequest({ type: 'ui/overlays/set', part: 'panel', shown: false })).toBeNull();
+    expect(parseRequest({ type: 'ui/overlays/set', part: 'everything', shown: false })).toBeNull();
     expect(parseRequest({ type: 'ui/overlays/set', part: 'fit', shown: 'false' })).toBeNull();
     expect(parseRequest({ type: 'ui/overlays/set', part: 'fit', shown: false })).toEqual({ type: 'ui/overlays/set', part: 'fit', shown: false });
   });

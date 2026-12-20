@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { DEFAULT_OVERLAYS, type OverlayPart, type OverlayPrefs } from '../../core/types';
+import { DEFAULT_OVERLAYS, OVERLAY_PARTS, type OverlayPart, type OverlayPrefs } from '../../core/types';
 import { onChange } from '../../shared/change-bus';
 import { send } from '../bridge';
 
@@ -15,7 +15,8 @@ const UNKNOWN: OverlayPrefs = { button: false, fit: false, cards: false, notices
  */
 export function useOverlays(): {
   shown: OverlayPrefs;
-  set: (part: OverlayPart, shown: boolean) => Promise<void>;
+  /** Show or hide one part, or every part with 'all'. */
+  set: (part: OverlayPart | 'all', shown: boolean) => Promise<void>;
 } {
   const [shown, setShown] = useState<OverlayPrefs>(UNKNOWN);
 
@@ -33,12 +34,17 @@ export function useOverlays(): {
     };
   }, []);
 
-  const set = useCallback(async (part: OverlayPart, value: boolean) => {
-    setShown((current) => ({ ...current, [part]: value }));
+  const set = useCallback(async (part: OverlayPart | 'all', value: boolean) => {
+    let before: OverlayPrefs | undefined;
+    const parts = part === 'all' ? OVERLAY_PARTS : [part];
+    setShown((current) => {
+      before = current;
+      return { ...current, ...Object.fromEntries(parts.map((name) => [name, value])) };
+    });
     try {
       setShown(await send({ type: 'ui/overlays/set', part, shown: value }));
     } catch {
-      setShown((current) => ({ ...current, [part]: !value }));
+      if (before) setShown(before);
       throw new Error('Couldn’t save that. Reload the page and try again.');
     }
   }, []);

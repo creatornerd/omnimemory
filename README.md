@@ -61,7 +61,8 @@ hide and delete everything it stores.
   it. **Show again** on any line brings it back.
 - **Hide what you don't want to see.** **Settings → On chatbot pages** (or the eye button in the on-page panel)
   hides the Memory button, the "memories fit" chip, the cards over added context, or the confirmations, separately
-  for ChatGPT, Claude and Gemini. With the button hidden, Alt+Shift+M still opens the panel.
+  for ChatGPT, Claude and Gemini, or all of them at once with **Hide all**. With the button hidden, Alt+Shift+M
+  still opens the panel.
 - **You stay in control.** Every memory has its own sharing switches per chatbot plus "keep private".
   You can also pause sharing everywhere or for one chatbot.
 - **A welcome tour that shows, not tells.** On first install the dashboard opens with a short tour of animated

@@ -67,8 +67,8 @@ export type Request =
   | { type: 'ui/open-dashboard'; view: DashboardView }
   /** Which of OmniMemory's parts this chatbot's page should show. */
   | { type: 'ui/overlays' }
-  /** Show or hide one part on this chatbot's pages (from the panel's display options). */
-  | { type: 'ui/overlays/set'; part: OverlayPart; shown: boolean }
+  /** Show or hide one part, or every part ('all'), on this chatbot's pages (from the panel's display options). */
+  | { type: 'ui/overlays/set'; part: OverlayPart | 'all'; shown: boolean }
   // Optional AI: suggest memories from the chat on screen (only when the user asks).
   | { type: 'ai/suggest'; conversation: string }
   // Chatbot memory sync (see core/sync.ts). The content script reads and
@@ -333,7 +333,7 @@ function parseInner(raw: unknown): Request | null {
     case 'ui/overlays':
       return { type: 'ui/overlays' };
     case 'ui/overlays/set':
-      if (!isOverlayPart(message.part)) throw new InvalidMessage('unknown part');
+      if (message.part !== 'all' && !isOverlayPart(message.part)) throw new InvalidMessage('unknown part');
       if (typeof message.shown !== 'boolean') throw new InvalidMessage('shown must be true or false');
       return { type: 'ui/overlays/set', part: message.part, shown: message.shown };
     case 'sync/status':

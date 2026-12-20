@@ -113,7 +113,7 @@ shareable(memory, site) = !settings.sharingPaused
 | `memory/update`, `memory/unshare`, `memory/delete` | Allowed only on memories the calling site can currently see. Otherwise the response is the same generic "not available", so the site can't tell whether a hidden memory exists. |
 | `memory/review` | Compares the text only against memories the site can see, so a duplicate warning can't reveal hidden ones. |
 | `memory/create` | Refuses text that looks like a credential. `source` is set to the calling site. |
-| `ui/overlays`, `ui/overlays/set` | Read or change which on-page parts are drawn, for **the calling site only**. Display settings only; no memory data. |
+| `ui/overlays`, `ui/overlays/set` | Read or change which on-page parts are drawn (one part, or `all`), for **the calling site only**. Display settings only; no memory data. |
 | `sync/status`, `sync/begin`, `sync/commit`, `sync/fail`, `sync/cache`, `sync/done` | Chatbot memory sync for **the calling site only**. `begin` returns the writes to make; only memories shareable with that site are ever in them. The reported snapshot is size-limited and validated. |
 
 **Which site is asking** comes from `sender.url` (provided by the browser) through `siteFromUrl`, which
@@ -161,7 +161,7 @@ no anchor selector matches, it walks up from the message box to the nearest roun
 ### Hiding on-page parts
 
 Each part the content script draws can be hidden per chatbot (`Settings.overlays`), from **Settings → On chatbot
-pages** or the eye button in the panel header: the Memory button (Alt+Shift+M still opens the panel), the
+pages** or the eye button in the panel header (each has a **Hide all** / **Show all**): the Memory button (Alt+Shift+M still opens the panel), the
 "memories fit" chip, the cards over inserted context (the plain text shows instead), and the confirmations beside
 the button. `content/ui/overlays.ts` asks the worker (`ui/overlays`) and re-asks on every change notification.
 Until the answer arrives nothing hideable is drawn, so a hidden part never flashes up on page load; if the worker

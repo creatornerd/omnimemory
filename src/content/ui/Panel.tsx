@@ -740,14 +740,24 @@ function DisplayOptions({
   onClose,
 }: {
   siteLabel: string;
-  overlays: { shown: OverlayPrefs; set: (part: OverlayPart, shown: boolean) => Promise<void> };
+  overlays: { shown: OverlayPrefs; set: (part: OverlayPart | 'all', shown: boolean) => Promise<void> };
   onClose: () => void;
 }) {
   const [error, setError] = useState('');
+  const anyShown = PART_ORDER.some((part) => overlays.shown[part]);
+  const change = (part: OverlayPart | 'all', shown: boolean) => {
+    setError('');
+    overlays.set(part, shown).catch((cause) => setError(errorText(cause)));
+  };
   return (
     <>
       <div className="om-body">
-        <div className="om-section">Show on {siteLabel}</div>
+        <div className="om-section om-section-row">
+          <span className="om-grow">Show on {siteLabel}</span>
+          <button className="om-link" onClick={() => change('all', !anyShown)}>
+            {anyShown ? 'Hide all' : 'Show all'}
+          </button>
+        </div>
         <ul className="om-list">
           {PART_ORDER.map((part) => (
             <li key={part} className="om-row">
@@ -755,10 +765,7 @@ function DisplayOptions({
                 id={`om-part-${part}`}
                 type="checkbox"
                 checked={overlays.shown[part]}
-                onChange={(event) => {
-                  setError('');
-                  overlays.set(part, event.target.checked).catch((cause) => setError(errorText(cause)));
-                }}
+                onChange={(event) => change(part, event.target.checked)}
               />
               <label htmlFor={`om-part-${part}`} className="om-row-text">
                 <div className="om-row-content">{PART_LABELS[part].label}</div>

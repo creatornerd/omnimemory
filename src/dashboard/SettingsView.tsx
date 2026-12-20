@@ -304,6 +304,30 @@ export function SettingsView({ store }: { store: Store }) {
           title="On chatbot pages"
           description="Choose what OmniMemory draws on each chatbot’s site. Hiding a part changes nothing else: your memories, sharing and sync carry on. You can also change this from the eye button in the on-page panel."
         >
+          <Row label="All parts" hint="Hide or show everything OmniMemory draws on a chatbot in one click.">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Hide or show all parts on">
+              {SITE_LIST.map((site) => {
+                const anyShown = OVERLAY_PARTS.some((part) => settings.overlays[site.id][part]);
+                const action = anyShown ? 'Hide all' : 'Show all';
+                return (
+                  <button
+                    key={site.id}
+                    type="button"
+                    aria-label={`${action} on ${site.label}`}
+                    onClick={() =>
+                      void service.updateSettings({
+                        overlays: { [site.id]: Object.fromEntries(OVERLAY_PARTS.map((part) => [part, !anyShown])) },
+                      })
+                    }
+                    className="inline-flex h-7 items-center gap-1.5 rounded-full border border-line-strong px-2.5 text-[12px] font-medium text-ink-2 transition-colors hover:text-ink"
+                  >
+                    <span className="size-1.5 rounded-full" style={{ background: site.color }} />
+                    {action} on {site.label}
+                  </button>
+                );
+              })}
+            </div>
+          </Row>
           {OVERLAY_PARTS.map((part) => (
             <Row key={part} label={OVERLAY_LABELS[part].label} hint={OVERLAY_LABELS[part].hint}>
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={`Show the ${OVERLAY_LABELS[part].label} on`}>
