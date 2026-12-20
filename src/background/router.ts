@@ -303,6 +303,13 @@ async function dispatch(request: Request, site: SiteId, deps: RouterDeps): Promi
       return null;
     }
 
+    // Display only: a page can read and change what OmniMemory draws on its own site, nothing else.
+    case 'ui/overlays':
+      return (await service.getSettings()).overlays[site];
+
+    case 'ui/overlays/set':
+      return (await service.updateSettings({ overlays: { [site]: { [request.part]: request.shown } } })).overlays[site];
+
     // ── Chatbot memory sync. The site is always the sender's own site, so a
     //    page can only ever read or change its own chatbot's sync state.
     case 'sync/status':

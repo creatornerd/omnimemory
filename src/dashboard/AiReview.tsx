@@ -144,11 +144,16 @@ export function AiReview({
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
 
-  // Suggestions start ticked, except possible contradictions; left-out items start unticked.
+  /** Something the user turned down before that this suggestion is close to. */
+  const rejectedLike = (s: ImportSuggestion) => s.foundIds.map((id) => byId.get(id)?.rejectedLike).find(Boolean);
+
+  // Suggestions start ticked, except possible contradictions and ones close to
+  // something turned down before; left-out items start unticked.
   useEffect(() => {
     if (!plan) return;
-    setTicked(new Set(plan.suggestions.flatMap((s, index) => (s.conflictsWith ? [] : [`s:${index}`]))));
+    setTicked(new Set(plan.suggestions.flatMap((s, index) => (s.conflictsWith || rejectedLike(s) ? [] : [`s:${index}`]))));
     setEdits({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a new plan arrives
   }, [plan]);
 
   if (loading || (!plan && !error)) {
@@ -267,6 +272,12 @@ export function AiReview({
                     <Badge>{s.category}</Badge>
                     <Sources ids={s.foundIds} byId={byId} />
                   </p>
+                  {rejectedLike(s) && (
+                    <p className="mt-1.5 flex items-start gap-1.5 px-1 text-[11px] leading-relaxed text-warn">
+                      <AlertTriangle size={12} className="mt-px shrink-0" />
+                      <span>Close to something you turned down: “{rejectedLike(s)}”. Starts unticked.</span>
+                    </p>
+                  )}
                   {s.conflictsWith && (
                     <p className="mt-1.5 flex items-start gap-1.5 px-1 text-[11px] leading-relaxed text-warn">
                       <AlertTriangle size={12} className="mt-px shrink-0" />

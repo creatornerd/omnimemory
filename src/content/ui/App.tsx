@@ -8,6 +8,7 @@ import { FitBar } from './FitBar';
 import { toRgba } from './color';
 import { besideButton, floatsOver, textWidth } from './spot';
 import { Mark } from './Mark';
+import { useOverlays } from './overlays';
 import { Panel } from './Panel';
 
 /** The launcher: a small pill labelled "Memory" above the message box. */
@@ -132,6 +133,9 @@ function stillOnPage(text: string, adapter: SiteAdapter): boolean {
 export function App({ adapter }: { adapter: SiteAdapter }) {
   const placement = usePlacement(adapter);
   const theme = useHostTheme();
+  // What the user chose to see on this chatbot (Settings → On chatbot pages, or the panel's eye button).
+  const overlays = useOverlays();
+  const shown = overlays.shown;
   const [open, setOpen] = useState(false);
   const [selection, setSelection] = useState('');
   /** Memories to start ticked when the panel is opened from the "fits" bar. */
@@ -200,12 +204,14 @@ export function App({ adapter }: { adapter: SiteAdapter }) {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [toggle]);
 
+  const notices = shown.notices;
   const done = useCallback((message: string) => {
     setOpen(false);
+    if (!notices) return;
     setFlash(message);
     clearTimeout(flashTimer.current);
     flashTimer.current = setTimeout(() => setFlash(''), 2800);
-  }, []);
+  }, [notices]);
 
   // Open upwards from the launcher when there is room, otherwise downwards.
   const spaceAbove = placement.top - GAP * 2;
@@ -225,9 +231,10 @@ export function App({ adapter }: { adapter: SiteAdapter }) {
 
   return (
     <div className="om-root" data-theme={theme} ref={rootRef}>
-      <ContextCards adapter={adapter} />
-      {/* Out of the way while the site shows something on top in this spot. */}
-      {(!placement.covered || open) && (
+      {shown.cards && <ContextCards adapter={adapter} />}
+      {/* Out of the way while the site shows something on top in this spot.
+          Hidden by choice: Alt+Shift+M still opens the panel. */}
+      {shown.button && (!placement.covered || open) && (
         <button
           className="om-pill"
           style={{ left: placement.left, top: placement.top }}
@@ -244,7 +251,7 @@ export function App({ adapter }: { adapter: SiteAdapter }) {
         </button>
       )}
 
-      {!placement.docked && !placement.covered && (
+      {shown.fit && !placement.docked && !placement.covered && (
         <FitBar
           adapter={adapter}
           pill={{ left: placement.left, top: placement.top, width: PILL_W, height: PILL }}
@@ -259,6 +266,7 @@ export function App({ adapter }: { adapter: SiteAdapter }) {
       )}
 
       {flash &&
+        shown.notices &&
         !open &&
         !placement.covered &&
         (() => {
@@ -285,6 +293,7 @@ export function App({ adapter }: { adapter: SiteAdapter }) {
           onClose={close}
           onDone={done}
           preselect={preselect}
+          overlays={overlays}
         />
       )}
     </div>

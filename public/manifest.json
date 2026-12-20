@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "OmniMemory",
   "short_name": "OmniMemory",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "One memory for ChatGPT, Claude and Gemini. Save what your AI should know once, choose who sees it, and keep it on your device.",
   "minimum_chrome_version": "120",
   "icons": {

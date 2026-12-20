@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candidatesFrom, discover, splitSentences, summaryName, textKey, toFirstPerson, type FoundItem } from '../src/core/discover';
+import { candidatesFrom, discover, discoverWithHeld, splitSentences, summaryName, textKey, toFirstPerson, type FoundItem } from '../src/core/discover';
 import type { RemoteSnapshot, SyncOp, OpResult } from '../src/core/sync';
 import { createHarness, createSyncHarness } from './helpers';
 
@@ -227,5 +227,89 @@ You enjoy hiking and photography.`;
   it('only treats a word as your name when it starts several sentences', () => {
     expect(summaryName(['Sam is a nurse.', 'Sam has a dog.'])).toBe('Sam');
     expect(summaryName(['Python is my favourite.', 'I like tea.'])).toBeNull();
+  });
+});
+
+describe('the rejected log', () => {
+  const summary = (text: string) => [{ id: 'summary-overview', group: 'Memory summary (written by ChatGPT)', title: 'Overview', text }];
+
+  it('holds back a reworded copy of something turned down, and flags a near one', () => {
+    const rejected = [
+      { key: textKey('I like hiking on weekends.'), text: 'I like hiking on weekends.' },
+      { key: textKey('I have 2 cats.'), text: 'I have 2 cats.' },
+    ];
+    const sources = [{ group: 'Memory summary (written by ChatGPT)', text: 'You enjoy hiking on weekends. You have 3 cats. You play the cello.' }];
+    const { found, heldBack } = discoverWithHeld('chatgpt', sources, [], [], rejected);
+    expect(found.map((item) => item.text)).toEqual(['I have 3 cats.', 'I play the cello.']);
+    expect(found[0].rejectedLike).toBe('I have 2 cats.');
+    expect(found[0].rejectedReason).toBe('Same topic, different numbers');
+    expect(found[1].rejectedLike).toBeUndefined();
+    expect(heldBack).toEqual([
+      {
+        key: textKey('I enjoy hiking on weekends.'),
+        text: 'I enjoy hiking on weekends.',
+        rejectedKey: textKey('I like hiking on weekends.'),
+        rejectedText: 'I like hiking on weekends.',
+      },
+    ]);
+  });
+
+  it('logs what was turned down, with its words, and checks every later scan against it', async () => {
+    const h = await createSyncHarness();
+    await syncChatGpt(h, summary('You live near a lake. You play the cello.'));
+    const [lake, cello] = await h.sync.allFound();
+    await h.sync.review([{ id: cello.id, text: cello.text }], [lake.id]);
+
+    const [entry] = await h.sync.rejectedLog();
+    expect(entry).toMatchObject({ text: 'I live near a lake.', sites: ['chatgpt'], source: 'Overview · Memory summary (written by ChatGPT)', heldBack: [] });
+
+    // ChatGPT rewrites its summary: the same fact, new words. It isn't offered (or counted) again…
+    h.advanceHours(1);
+    await syncChatGpt(h, summary('You live near a big lake. You play the cello.'));
+    expect(await h.sync.allFound()).toEqual([]);
+    // …but it's listed under the rejection it repeats.
+    const [after] = await h.sync.rejectedLog();
+    expect(after.heldBack.map((held) => [held.site, held.text])).toEqual([['chatgpt', 'I live near a big lake.']]);
+  });
+
+  it('applies a rejection made on one chatbot to finds on another', async () => {
+    const h = await createSyncHarness();
+    await h.enableSync(['chatgpt', 'claude']);
+    await syncChatGpt(h, summary('You are training for a marathon.'));
+    const [item] = await h.sync.allFound();
+    await h.sync.review([], [item.id]);
+
+    const begin = await h.ask('claude', {
+      type: 'sync/begin',
+      remote: { managed: [], readOnly: [{ id: 'memory-a', group: 'Memory summary (written by Claude)', text: 'You are training for a marathon in May.' }], blockBudget: 6000 },
+    });
+    expect(begin.status).toBe('ready');
+    expect(await h.sync.allFound()).toEqual([]);
+    expect((await h.sync.rejectedLog())[0].heldBack.map((held) => held.site)).toEqual(['claude']);
+  });
+
+  it('“Show again” brings back a rejection and what it held back, straight away', async () => {
+    const h = await createSyncHarness();
+    await syncChatGpt(h, summary('You live near a lake.'));
+    const [lake] = await h.sync.allFound();
+    await h.sync.review([], [lake.id]);
+    h.advanceHours(1);
+    await syncChatGpt(h, summary('You live near a big lake.'));
+    expect(await h.sync.allFound()).toEqual([]);
+
+    const [entry] = await h.sync.rejectedLog();
+    await h.sync.forgetRejection(entry.key);
+    expect(await h.sync.rejectedLog()).toEqual([]);
+    expect((await h.sync.allFound()).map((item) => item.text)).toEqual(['I live near a big lake.']);
+  });
+
+  it('“Bring back skipped suggestions” clears the log too', async () => {
+    const h = await createSyncHarness();
+    await syncChatGpt(h, summary('You live near a lake.'));
+    const [lake] = await h.sync.allFound();
+    await h.sync.review([], [lake.id]);
+    await h.sync.resetSkipped();
+    expect(await h.sync.rejectedLog()).toEqual([]);
+    expect((await h.sync.allFound()).map((item) => item.text)).toEqual(['I live near a lake.']);
   });
 });

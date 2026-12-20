@@ -4,7 +4,10 @@ import {
   MAX_TAGS,
   SITE_IDS,
   isCategory,
+  isOverlayPart,
   type Category,
+  type OverlayPart,
+  type OverlayPrefs,
   type SiteId,
   type SitePermissions,
   type Source,
@@ -62,6 +65,10 @@ export type Request =
   /** Take back a hide or delete this page made a moment ago. */
   | { type: 'memory/undo'; id: string }
   | { type: 'ui/open-dashboard'; view: DashboardView }
+  /** Which of OmniMemory's parts this chatbot's page should show. */
+  | { type: 'ui/overlays' }
+  /** Show or hide one part on this chatbot's pages (from the panel's display options). */
+  | { type: 'ui/overlays/set'; part: OverlayPart; shown: boolean }
   // Optional AI: suggest memories from the chat on screen (only when the user asks).
   | { type: 'ai/suggest'; conversation: string }
   // Chatbot memory sync (see core/sync.ts). The content script reads and
@@ -139,6 +146,8 @@ export interface ResponseMap {
   'memory/delete': null;
   'memory/undo': null;
   'ui/open-dashboard': null;
+  'ui/overlays': OverlayPrefs;
+  'ui/overlays/set': OverlayPrefs;
   'ai/suggest': SuggestResult;
   'sync/status': SyncStatus;
   'sync/begin': BeginResult;
@@ -321,6 +330,12 @@ function parseInner(raw: unknown): Request | null {
       if (!(DASHBOARD_VIEWS as readonly unknown[]).includes(view)) throw new InvalidMessage('unknown view');
       return { type: 'ui/open-dashboard', view: view as DashboardView };
     }
+    case 'ui/overlays':
+      return { type: 'ui/overlays' };
+    case 'ui/overlays/set':
+      if (!isOverlayPart(message.part)) throw new InvalidMessage('unknown part');
+      if (typeof message.shown !== 'boolean') throw new InvalidMessage('shown must be true or false');
+      return { type: 'ui/overlays/set', part: message.part, shown: message.shown };
     case 'sync/status':
     case 'sync/done':
       return { type: message.type };

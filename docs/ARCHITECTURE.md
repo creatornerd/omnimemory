@@ -72,8 +72,9 @@ sync (or opens one in the background). The *decisions* are made in the worker by
 ```
 
 Settings (one record): `sharingPaused`, `sitePaused` per chatbot, `defaultPermissions` for new memories,
-`relevanceFromPage`, `theme`, `libraryView`, `siteSync` per chatbot (keep its own memory in step) and
-`syncInBackground`.
+`relevanceFromPage`, `theme`, `libraryView`, `siteSync` per chatbot (keep its own memory in step),
+`syncInBackground`, and `overlays` per chatbot: which on-page parts are drawn (`button`, `fit`, `cards`,
+`notices`; all `true` by default).
 
 Sync bookkeeping lives in a second object store, `sync` (database version 2), one record per chatbot:
 links between memories and the chatbot's entries, the last snapshot of what the chatbot remembers, the last
@@ -112,6 +113,7 @@ shareable(memory, site) = !settings.sharingPaused
 | `memory/update`, `memory/unshare`, `memory/delete` | Allowed only on memories the calling site can currently see. Otherwise the response is the same generic "not available", so the site can't tell whether a hidden memory exists. |
 | `memory/review` | Compares the text only against memories the site can see, so a duplicate warning can't reveal hidden ones. |
 | `memory/create` | Refuses text that looks like a credential. `source` is set to the calling site. |
+| `ui/overlays`, `ui/overlays/set` | Read or change which on-page parts are drawn, for **the calling site only**. Display settings only; no memory data. |
 | `sync/status`, `sync/begin`, `sync/commit`, `sync/fail`, `sync/cache`, `sync/done` | Chatbot memory sync for **the calling site only**. `begin` returns the writes to make; only memories shareable with that site are ever in them. The reported snapshot is size-limited and validated. |
 
 **Which site is asking** comes from `sender.url` (provided by the browser) through `siteFromUrl`, which
@@ -155,6 +157,15 @@ no anchor selector matches, it walks up from the message box to the nearest roun
   strategy only counts as successful if the count went up. If nothing works, the panel copies the context to
   the clipboard and says so.
 - Nothing is ever submitted.
+
+### Hiding on-page parts
+
+Each part the content script draws can be hidden per chatbot (`Settings.overlays`), from **Settings → On chatbot
+pages** or the eye button in the panel header: the Memory button (Alt+Shift+M still opens the panel), the
+"memories fit" chip, the cards over inserted context (the plain text shows instead), and the confirmations beside
+the button. `content/ui/overlays.ts` asks the worker (`ui/overlays`) and re-asks on every change notification.
+Until the answer arrives nothing hideable is drawn, so a hidden part never flashes up on page load; if the worker
+can't be reached everything shows. The panel itself is never hidden.
 
 ### Isolation
 
@@ -260,7 +271,20 @@ summary sections, saved memories, other custom-instruction fields). `discover()`
   an FNV-1a hash of the normalised text);
 - flags overlaps/contradictions with an existing memory; those start unticked.
 
-The list lives in each chatbot's sync record (`found`, plus `dismissed` and `accepted` keys). The dashboard's
+The list lives in each chatbot's sync record (`found`, plus `dismissed` and `accepted` keys).
+
+**Rejected log.** Skipping an item on Review also adds `{key, text, source, at}` to that chatbot's `rejected` list
+(300 per chatbot). Before anything is listed (and counted on the toolbar badge), `discoverWithHeld` checks each
+new find against the rejections of **every** chatbot with `findSimilar`, on top of the exact-key check:
+
+- a duplicate (the same fact reworded — AI summaries are rewritten each time they're regenerated) is **held back**:
+  not listed or counted, but recorded in that chatbot's `heldBack` and shown under the rejection it repeats;
+- a conflict (overlap, different numbers, the opposite) is listed with `rejectedLike`/`rejectedReason` and starts
+  unticked, in both the plain and the AI review lists.
+
+The Review page's **Turned down** section shows the log. **Show again** (`SyncService.forgetRejection`) drops one
+rejection and rebuilds every chatbot's list from its last snapshot, so it and anything it held back return at once;
+**Bring back skipped suggestions** clears every log the same way. The dashboard's
 **Review** page calls `SyncService.review(keep, skip)`: kept items become memories (source = that chatbot,
 default sharing) — a Gemini entry is linked to its existing entry so it isn't added twice, and a reworded one
 updates it — and the usual change notification syncs them to every other chatbot. Skipped items aren't

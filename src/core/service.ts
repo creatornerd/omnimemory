@@ -9,6 +9,7 @@ import {
   SITE_IDS,
   TRASH_RETENTION_DAYS,
   DEFAULT_SITE_COLORS,
+  OVERLAY_PARTS,
   isHexColor,
   isCategory,
   isSiteId,
@@ -20,6 +21,7 @@ import {
   type SettingsPatch,
   type SiteId,
   type SitePermissions,
+  type OverlayPrefs,
 } from './types';
 
 export class MemoryError extends Error {
@@ -84,6 +86,23 @@ function mergePermissions(base: SitePermissions, patch?: Partial<SitePermissions
   if (!patch) return next;
   for (const site of SITE_IDS) {
     if (typeof patch[site] === 'boolean') next[site] = patch[site];
+  }
+  return next;
+}
+
+/** On-page parts per chatbot: only true/false for known parts count; anything else is ignored. */
+function mergeOverlays(
+  base: Record<SiteId, OverlayPrefs>,
+  patch?: Partial<Record<SiteId, Partial<OverlayPrefs>>> | null,
+): Record<SiteId, OverlayPrefs> {
+  const next = {} as Record<SiteId, OverlayPrefs>;
+  for (const site of SITE_IDS) {
+    const own = { ...base[site] };
+    const change = patch && typeof patch === 'object' ? patch[site] : undefined;
+    if (change && typeof change === 'object') {
+      for (const part of OVERLAY_PARTS) if (typeof change[part] === 'boolean') own[part] = change[part];
+    }
+    next[site] = own;
   }
   return next;
 }
@@ -176,6 +195,7 @@ export class MemoryService {
         stored?.sourceDefaults ?? {},
         { ...DEFAULT_SETTINGS.defaultPermissions, ...stored?.defaultPermissions },
       ),
+      overlays: mergeOverlays(DEFAULT_SETTINGS.overlays, stored?.overlays),
     };
   }
 
@@ -237,6 +257,7 @@ export class MemoryService {
       siteSync: mergePermissions(current.siteSync, patch.siteSync),
       siteColors: mergeColors(current.siteColors, patch.siteColors),
       sourceDefaults: mergeSourceDefaults(current.sourceDefaults, current.defaultPermissions, patch.sourceDefaults),
+      overlays: mergeOverlays(current.overlays, patch.overlays),
     };
     await this.backend.putSettings(next);
     this.onChange();
