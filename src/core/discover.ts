@@ -35,6 +35,24 @@ export interface FoundItem {
   conflictReason?: string;
   /** Other chatbots that remember the same thing (shown once, not once per chatbot). */
   alsoOn?: SiteId[];
+  /** Something the user rejected before that this overlaps with or contradicts (it starts unticked). */
+  rejectedLike?: string;
+  /** Why it matched the rejection. */
+  rejectedReason?: string;
+}
+
+/** A rejection to check new finds against (see SiteSyncState.rejected). */
+export interface RejectedText {
+  key: string;
+  text: string;
+}
+
+/** A find that repeats a rejection, so it isn't shown or counted. */
+export interface HeldBackFind {
+  key: string;
+  text: string;
+  rejectedKey: string;
+  rejectedText: string;
 }
 
 /** Do two finds say the same thing? */
@@ -297,7 +315,31 @@ export function discover(
   sources: DiscoverySource[],
   memories: Memory[],
   dismissed: string[],
+  rejected: RejectedText[] = [],
 ): FoundItem[] {
+  return discoverWithHeld(site, sources, memories, dismissed, rejected).found;
+}
+
+/**
+ * `discover`, plus what it held back. Before anything is put on the Review
+ * page (and counted on the toolbar badge), it's checked against what the user
+ * rejected before, on any chatbot. Exact repeats are already skipped by key;
+ * this catches the same fact reworded, which AI-written summaries do every
+ * time they're regenerated ("You like hiking" → "You enjoy hiking"):
+ *
+ *  - says the same as a rejection → held back: not shown, not counted, but
+ *    listed under the rejection so the user can see it and change their mind;
+ *  - overlaps or contradicts one → shown, unticked, with the rejection beside it.
+ */
+export function discoverWithHeld(
+  site: SiteId,
+  sources: DiscoverySource[],
+  memories: Memory[],
+  dismissed: string[],
+  rejected: RejectedText[] = [],
+): { found: FoundItem[]; heldBack: HeldBackFind[] } {
+  const turnedDown = rejected.map((entry) => ({ id: entry.key, content: entry.text, status: 'active' as const }) as Memory);
+  const heldBack: HeldBackFind[] = [];
   const existing = memories.filter((memory) => memory.status !== 'deleted');
   // Deleted on purpose: don't offer it back just because the chatbot still remembers it.
   const deleted = memories.filter((memory) => memory.status === 'deleted').map((memory) => ({ ...memory, status: 'active' as const }));
@@ -319,7 +361,16 @@ export function discover(
       if (similar.some((match) => match.kind === 'duplicate')) continue;
       if (findSimilar(text, deleted).some((match) => match.kind === 'duplicate')) continue;
       if (findSimilar(text, accepted).some((match) => match.kind === 'duplicate')) continue;
+      const nearRejection = findSimilar(text, turnedDown);
+      const repeat = nearRejection.find((match) => match.kind === 'duplicate');
+      if (repeat) {
+        if (heldBack.length < MAX_FOUND) {
+          heldBack.push({ key, text, rejectedKey: repeat.memory.id, rejectedText: repeat.memory.content });
+        }
+        continue;
+      }
       const conflict = similar.find((match) => match.kind === 'conflict');
+      const likeRejected = nearRejection.find((match) => match.kind === 'conflict');
       accepted.push({ id: `found-${key}`, content: text, status: 'active' } as Memory);
 
       found.push({
@@ -332,9 +383,10 @@ export function discover(
         remoteId: source.remoteId,
         conflictsWith: conflict?.memory.content,
         conflictReason: conflict?.reason,
+        ...(likeRejected ? { rejectedLike: likeRejected.memory.content, rejectedReason: likeRejected.reason } : {}),
       });
-      if (found.length >= MAX_FOUND) return found;
+      if (found.length >= MAX_FOUND) return { found, heldBack };
     }
   }
-  return found;
+  return { found, heldBack };
 }

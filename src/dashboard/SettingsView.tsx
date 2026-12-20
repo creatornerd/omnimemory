@@ -1,6 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { Download, Monitor, Moon, Sun, Upload } from 'lucide-react';
-import { DEFAULT_SITE_COLORS, buildExport, exportFileName, type SiteId, type ThemeSetting } from '../core';
+import {
+  DEFAULT_SITE_COLORS,
+  OVERLAY_PARTS,
+  buildExport,
+  exportFileName,
+  type OverlayPart,
+  type SiteId,
+  type ThemeSetting,
+} from '../core';
 import { SITE_LIST } from '../shared/sites';
 import { ConfirmDialog } from '../ui/components/Dialog';
 import { Button, Toggle } from '../ui/components/primitives';
@@ -45,6 +53,19 @@ function Section({
     </section>
   );
 }
+
+const OVERLAY_LABELS: Record<OverlayPart, { label: string; hint: string }> = {
+  button: {
+    label: 'Memory button',
+    hint: 'The button beside the message box. When it’s hidden, Alt+Shift+M still opens the panel.',
+  },
+  fit: { label: '“Memories fit” chip', hint: 'The small chip that suggests memories while you type.' },
+  cards: {
+    label: 'Cards over added context',
+    hint: 'The tidy card drawn over context OmniMemory added to a message. Hidden: the plain text shows instead.',
+  },
+  notices: { label: 'Confirmations', hint: 'Short messages beside the button, like “Added 2 memories”.' },
+};
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
@@ -277,6 +298,61 @@ export function SettingsView({ store }: { store: Store }) {
               />
             </Row>
           )}
+        </Section>
+
+        <Section
+          title="On chatbot pages"
+          description="Choose what OmniMemory draws on each chatbot’s site. Hiding a part changes nothing else: your memories, sharing and sync carry on. You can also change this from the eye button in the on-page panel."
+        >
+          <Row label="All parts" hint="Hide or show everything OmniMemory draws on a chatbot in one click.">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Hide or show all parts on">
+              {SITE_LIST.map((site) => {
+                const anyShown = OVERLAY_PARTS.some((part) => settings.overlays[site.id][part]);
+                const action = anyShown ? 'Hide all' : 'Show all';
+                return (
+                  <button
+                    key={site.id}
+                    type="button"
+                    aria-label={`${action} on ${site.label}`}
+                    onClick={() =>
+                      void service.updateSettings({
+                        overlays: { [site.id]: Object.fromEntries(OVERLAY_PARTS.map((part) => [part, !anyShown])) },
+                      })
+                    }
+                    className="inline-flex h-7 items-center gap-1.5 rounded-full border border-line-strong px-2.5 text-[12px] font-medium text-ink-2 transition-colors hover:text-ink"
+                  >
+                    <span className="size-1.5 rounded-full" style={{ background: site.color }} />
+                    {action} on {site.label}
+                  </button>
+                );
+              })}
+            </div>
+          </Row>
+          {OVERLAY_PARTS.map((part) => (
+            <Row key={part} label={OVERLAY_LABELS[part].label} hint={OVERLAY_LABELS[part].hint}>
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={`Show the ${OVERLAY_LABELS[part].label} on`}>
+                {SITE_LIST.map((site) => {
+                  const on = settings.overlays[site.id][part];
+                  return (
+                    <button
+                      key={site.id}
+                      type="button"
+                      aria-pressed={on}
+                      title={`${on ? 'Shown' : 'Hidden'} on ${site.label}`}
+                      onClick={() => void service.updateSettings({ overlays: { [site.id]: { [part]: !on } } })}
+                      className={cx(
+                        'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-colors',
+                        on ? 'border-brand bg-brand-soft text-brand' : 'border-line-strong text-ink-3 line-through hover:text-ink-2',
+                      )}
+                    >
+                      <span className="size-1.5 rounded-full" style={{ background: site.color }} />
+                      {site.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </Row>
+          ))}
         </Section>
 
         <Section

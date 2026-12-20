@@ -83,6 +83,25 @@ export function isHexColor(value: unknown): value is string {
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 }
 
+/**
+ * The parts OmniMemory draws on a chatbot page, each of which can be hidden
+ * per chatbot:
+ *  - button:  the "Memory" pill beside the message box (Alt+Shift+M still opens the panel)
+ *  - fit:     the "N fit" chip that suggests memories while you type
+ *  - cards:   the tidy cards drawn over context OmniMemory inserted (the plain text shows instead)
+ *  - notices: the short confirmations shown beside the button ("Added 2 memories…")
+ */
+export const OVERLAY_PARTS = ['button', 'fit', 'cards', 'notices'] as const;
+export type OverlayPart = (typeof OVERLAY_PARTS)[number];
+/** true = shown. */
+export type OverlayPrefs = Record<OverlayPart, boolean>;
+
+export const DEFAULT_OVERLAYS: OverlayPrefs = { button: true, fit: true, cards: true, notices: true };
+
+export function isOverlayPart(value: unknown): value is OverlayPart {
+  return typeof value === 'string' && (OVERLAY_PARTS as readonly string[]).includes(value);
+}
+
 export interface Settings {
   /** Global kill switch: nothing is returned to any chatbot while true. */
   sharingPaused: boolean;
@@ -122,12 +141,16 @@ export interface Settings {
    * messages sent to Google.
    */
   aiMatchingOptIn: boolean;
+  /** Which of OmniMemory's on-page parts show on each chatbot. */
+  overlays: Record<SiteId, OverlayPrefs>;
 }
 
 /** A settings change. Per-chatbot switches can be changed one at a time. */
 export type SettingsPatch = Partial<
-  Omit<Settings, 'sitePaused' | 'defaultPermissions' | 'siteSync' | 'siteColors' | 'sourceDefaults'>
+  Omit<Settings, 'sitePaused' | 'defaultPermissions' | 'siteSync' | 'siteColors' | 'sourceDefaults' | 'overlays'>
 > & {
+  /** Show or hide on-page parts, one chatbot and one part at a time. */
+  overlays?: Partial<Record<SiteId, Partial<OverlayPrefs>>>;
   /** null makes that chatbot follow the general default again. */
   sourceDefaults?: Partial<Record<SiteId, Partial<SitePermissions> | null>>;
   /** null puts that chatbot back to its default colour. */
@@ -152,6 +175,11 @@ export const DEFAULT_SETTINGS: Settings = {
   aiEnabled: false,
   // Its own opt-in, even with the AI on: it sends what's being typed.
   aiMatchingOptIn: false,
+  overlays: {
+    chatgpt: { ...DEFAULT_OVERLAYS },
+    claude: { ...DEFAULT_OVERLAYS },
+    gemini: { ...DEFAULT_OVERLAYS },
+  },
 };
 
 /** Fields a caller may supply when creating a memory. */

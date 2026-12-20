@@ -154,6 +154,14 @@ export interface SiteSyncState {
   /** Keys of suggestions the user kept (never suggested again). */
   accepted: string[];
   /**
+   * What the user turned down on the Review page, with its words, newest
+   * last. New finds are checked against every chatbot's log before they're
+   * shown, so a reworded copy of something rejected isn't offered again.
+   */
+  rejected: RejectedEntry[];
+  /** Finds from the last scan that were kept off the Review page because they repeat a rejection. */
+  heldBack: HeldBackEntry[];
+  /**
    * When the user OK'd OmniMemory's first write to this chatbot. Until then
    * nothing is written; the dashboard shows a preview instead.
    */
@@ -190,6 +198,31 @@ export interface HeldChange {
   /** first-write: what would be written. */
   preview?: { action: 'add' | 'update' | 'remove'; text: string }[];
 }
+
+/** Something the user said no to on the Review page. */
+export interface RejectedEntry {
+  /** textKey of the text, as in `dismissed`. */
+  key: string;
+  text: string;
+  /** Where on the chatbot it came from ("Memory summary (written by ChatGPT)"). */
+  source: string;
+  at: string;
+}
+
+/** A new find that says the same as a rejection, so it wasn't put on the Review page. */
+export interface HeldBackEntry {
+  /** textKey of the find. */
+  key: string;
+  text: string;
+  /** The rejection it repeats. */
+  rejectedKey: string;
+  rejectedText: string;
+  /** First time a scan held it back. */
+  at: string;
+}
+
+export const MAX_REJECTED = 300;
+export const MAX_HELD_BACK = 100;
 
 export const FIRST_WRITE = 'first-write';
 export const MAX_ACTIVITY = 100;
@@ -239,6 +272,8 @@ export function emptySyncState(site: SiteId): SiteSyncState {
     found: [],
     dismissed: [],
     accepted: [],
+    rejected: [],
+    heldBack: [],
     approvedAt: null,
     approved: [],
     declined: [],

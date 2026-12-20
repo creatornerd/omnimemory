@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   BookmarkPlus,
   Copy,
+  Eye,
   EyeOff,
   Pencil,
   Plus,
@@ -19,6 +20,8 @@ import {
   SITE_IDS,
   isSiteId,
   type Category,
+  type OverlayPart,
+  type OverlayPrefs,
   type SiteId,
   type SitePermissions,
 } from '../../core/types';
@@ -38,6 +41,7 @@ import { send } from '../bridge';
 import { copyText } from '../clipboard';
 import { inMessage, ownWords, useDraft, useFit } from './fit';
 import { memoriesIn } from './veil';
+import type { useOverlays } from './overlays';
 import { Mark } from './Mark';
 
 interface PanelProps {
@@ -51,6 +55,8 @@ interface PanelProps {
   onDone: (message: string) => void;
   /** Memories to start ticked (opened from the "fits this message" bar). */
   preselect?: string[];
+  /** Which on-page parts show on this chatbot, and a way to change that. */
+  overlays: ReturnType<typeof useOverlays>;
 }
 
 type Status = { tone: 'info' | 'warn'; text: string } | null;
@@ -77,7 +83,7 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong.';
 }
 
-export function Panel({ adapter, style, selection, onClearSelection, onClose, onDone, preselect }: PanelProps) {
+export function Panel({ adapter, style, selection, onClearSelection, onClose, onDone, preselect, overlays }: PanelProps) {
   const [query, setQuery] = useState('');
   const [result, setResult] = useState<QueryResult | null>(null);
   const [error, setError] = useState('');
@@ -97,6 +103,7 @@ export function Panel({ adapter, style, selection, onClearSelection, onClose, on
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
+  const [display, setDisplay] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
 
   // ── Data ───────────────────────────────────────────────────────────────
@@ -150,9 +157,10 @@ export function Panel({ adapter, style, selection, onClearSelection, onClose, on
     };
   }, [selected, revision]);
 
+  // On opening, and on coming back from a side view (so Escape keeps working).
   useEffect(() => {
-    searchInput.current?.focus();
-  }, []);
+    if (!display && !suggesting && saving === null) searchInput.current?.focus();
+  }, [display, suggesting, saving]);
 
   // Messages go away on their own; warnings stay a little longer.
   useEffect(() => {
@@ -387,6 +395,7 @@ export function Panel({ adapter, style, selection, onClearSelection, onClose, on
         if (saving !== null) setSaving(null);
         else if (editingId) setEditingId(null);
         else if (suggesting) setSuggesting(false);
+        else if (display) setDisplay(false);
         else onClose();
       }}
     >
@@ -399,7 +408,7 @@ export function Panel({ adapter, style, selection, onClearSelection, onClose, on
             {adapter.label}
           </span>
         </div>
-        {saving === null && !suggesting && result?.ai && (
+        {saving === null && !suggesting && !display && result?.ai && (
           <button
             className="om-icon-btn"
             title="Suggest memories from this chat (uses AI)"
@@ -409,9 +418,20 @@ export function Panel({ adapter, style, selection, onClearSelection, onClose, on
             <Sparkles size={15} />
           </button>
         )}
-        {saving === null && !suggesting && (
+        {saving === null && !suggesting && !display && (
           <button className="om-icon-btn" title="Save a new memory" aria-label="Save a new memory" onClick={openNew}>
             <Plus size={15} />
+          </button>
+        )}
+        {saving === null && !suggesting && (
+          <button
+            className="om-icon-btn"
+            title={`What OmniMemory shows on ${adapter.label}`}
+            aria-label={`What OmniMemory shows on ${adapter.label}`}
+            aria-pressed={display}
+            onClick={() => setDisplay((value) => !value)}
+          >
+            <Eye size={15} />
           </button>
         )}
         <button
@@ -427,7 +447,9 @@ export function Panel({ adapter, style, selection, onClearSelection, onClose, on
         </button>
       </div>
 
-      {suggesting ? (
+      {display ? (
+        <DisplayOptions siteLabel={adapter.label} overlays={overlays} onClose={() => setDisplay(false)} />
+      ) : suggesting ? (
         <SuggestFromChat
           adapter={adapter}
           onClose={(saved) => {
@@ -698,6 +720,78 @@ function EditRow({
         </button>
       </div>
     </div>
+  );
+}
+
+// ── What shows on this page ──────────────────────────────────────────────
+
+const PART_LABELS: Record<OverlayPart, { label: string; hint: string }> = {
+  button: { label: 'Memory button', hint: 'Beside the message box. Alt+Shift+M still opens this panel when it’s hidden.' },
+  fit: { label: '“Memories fit” chip', hint: 'Suggests memories while you type.' },
+  cards: { label: 'Cards over added context', hint: 'Hidden: the plain context text shows in your messages instead.' },
+  notices: { label: 'Confirmations', hint: 'Short messages like “Added 2 memories” beside the button.' },
+};
+
+const PART_ORDER: OverlayPart[] = ['button', 'fit', 'cards', 'notices'];
+
+function DisplayOptions({
+  siteLabel,
+  overlays,
+  onClose,
+}: {
+  siteLabel: string;
+  overlays: { shown: OverlayPrefs; set: (part: OverlayPart | 'all', shown: boolean) => Promise<void> };
+  onClose: () => void;
+}) {
+  const [error, setError] = useState('');
+  const anyShown = PART_ORDER.some((part) => overlays.shown[part]);
+  const change = (part: OverlayPart | 'all', shown: boolean) => {
+    setError('');
+    overlays.set(part, shown).catch((cause) => setError(errorText(cause)));
+  };
+  return (
+    <>
+      <div className="om-body">
+        <div className="om-section om-section-row">
+          <span className="om-grow">Show on {siteLabel}</span>
+          <button className="om-link" onClick={() => change('all', !anyShown)}>
+            {anyShown ? 'Hide all' : 'Show all'}
+          </button>
+        </div>
+        <ul className="om-list">
+          {PART_ORDER.map((part) => (
+            <li key={part} className="om-row">
+              <input
+                id={`om-part-${part}`}
+                type="checkbox"
+                checked={overlays.shown[part]}
+                onChange={(event) => change(part, event.target.checked)}
+              />
+              <label htmlFor={`om-part-${part}`} className="om-row-text">
+                <div className="om-row-content">{PART_LABELS[part].label}</div>
+                <div className="om-row-meta">{PART_LABELS[part].hint}</div>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <p className="om-hint" style={{ padding: '6px 16px' }}>
+          Only changes what OmniMemory draws on {siteLabel}. Your memories and sync aren’t affected. All chatbots are in
+          Settings → On chatbot pages.
+        </p>
+      </div>
+      <div className="om-footer">
+        {error && (
+          <p className="om-status" data-tone="warn" role="status">
+            {error}
+          </p>
+        )}
+        <div className="om-actions" style={{ marginTop: 0 }}>
+          <button className="om-btn om-grow" data-variant="ghost" onClick={onClose}>
+            Back
+          </button>
+        </div>
+      </div>
+    </>
   );
 }
 

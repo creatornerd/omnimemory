@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCheck, RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
-import { SITE_IDS, SYNC_MODES, syncBlocked, type FoundItem, type SiteId } from '../core';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Ban, CheckCheck, ChevronDown, RefreshCw, RotateCcw, Sparkles } from 'lucide-react';
+import { SITE_IDS, SYNC_MODES, syncBlocked, type FoundItem, type RejectedLogEntry, type SiteId } from '../core';
+import { onChange } from '../shared/change-bus';
 import { getAssistant, getSyncService, isExtension } from '../shared/platform';
 import { AiReview, useImportPlan } from './AiReview';
 import { SITES } from '../shared/sites';
 import { Badge, Button } from '../ui/components/primitives';
 import { useToast } from '../ui/components/Toast';
-import { cx, plural } from '../ui/format';
+import { cx, plural, timeAgo } from '../ui/format';
 import { useFound } from '../ui/hooks/useFound';
 import type { Store } from '../ui/hooks/useStore';
 import { Help } from './help';
@@ -96,6 +97,19 @@ function Row({
           )}
           {changed && <Badge>Edited</Badge>}
         </p>
+        {item.rejectedLike && (
+          <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-warn">
+            <Ban size={12} className="mt-px shrink-0" />
+            <span>
+              {item.rejectedReason === 'One says the opposite of the other'
+                ? 'Says the opposite of something you turned down'
+                : item.rejectedReason === 'Same topic, different numbers'
+                  ? 'Like something you turned down, with different numbers'
+                  : 'Close to something you turned down'}
+              : “{item.rejectedLike}”. Starts unticked.
+            </span>
+          </p>
+        )}
         {item.conflictsWith && (
           <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed text-warn">
             <AlertTriangle size={12} className="mt-px shrink-0" />
@@ -128,7 +142,7 @@ export function ReviewView({ store }: { store: Store }) {
   useEffect(() => {
     const fresh = found.filter((item) => !seen.current.has(item.id));
     for (const item of fresh) seen.current.add(item.id);
-    const conflicts = fresh.filter((item) => item.conflictsWith);
+    const conflicts = fresh.filter((item) => item.conflictsWith || item.rejectedLike);
     if (conflicts.length === 0) return;
     setUnchecked((current) => new Set([...current, ...conflicts.map((item) => item.id)]));
   }, [found]);
@@ -306,6 +320,8 @@ export function ReviewView({ store }: { store: Store }) {
             );
           })}
 
+          <RejectedLog />
+
           <div className="mt-8 flex justify-center">
             <Button
               variant="ghost"
@@ -314,7 +330,7 @@ export function ReviewView({ store }: { store: Store }) {
               onClick={() =>
                 void getSyncService()
                   .resetSkipped()
-                  .then(() => toast('Skipped suggestions will come back at the next scan'))
+                  .then(() => toast('Everything you turned down is back on the list'))
               }
             >
               Bring back skipped suggestions
@@ -338,5 +354,94 @@ export function ReviewView({ store }: { store: Store }) {
         </footer>
       )}
     </div>
+  );
+}
+
+/** The rejected log, kept up to date. */
+function useRejectedLog(): RejectedLogEntry[] {
+  const [log, setLog] = useState<RejectedLogEntry[]>([]);
+  const load = useCallback(async () => setLog(await getSyncService().rejectedLog()), []);
+  useEffect(() => {
+    void load();
+    return onChange(() => void load());
+  }, [load]);
+  return log;
+}
+
+/**
+ * What the user turned down, and what was kept off the list since because it
+ * says the same thing. New finds are checked against this before they're
+ * shown or counted on the toolbar icon.
+ */
+function RejectedLog() {
+  const log = useRejectedLog();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const held = log.reduce((sum, entry) => sum + entry.heldBack.length, 0);
+  if (log.length === 0) return null;
+
+  async function forget(entry: RejectedLogEntry) {
+    try {
+      await getSyncService().forgetRejection(entry.key);
+      toast(entry.heldBack.length > 0 ? 'Back on the list, with what was held back' : 'No longer turned down. It’ll show here if a chatbot still has it.');
+    } catch (error) {
+      toast((error as Error).message);
+    }
+  }
+
+  return (
+    <section className="mt-10">
+      <button
+        type="button"
+        className="flex w-full items-center gap-2 text-left"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Ban size={14} className="text-ink-3" />
+        <h2 className="text-[13.5px] font-semibold">Turned down</h2>
+        <span className="text-xs text-ink-3">
+          {log.length}
+          {held > 0 ? ` · ${plural(held, 'repeat', 'repeats')} held back` : ''}
+        </span>
+        <ChevronDown size={14} className={cx('ml-auto text-ink-3 transition-transform', open && 'rotate-180')} />
+      </button>
+      <p className="mt-1 max-w-[620px] text-xs leading-relaxed text-ink-3">
+        Before anything new is shown here, it’s checked against this list. If it says the same thing in other words,
+        it’s held back instead of shown again.
+      </p>
+      {open && (
+        <ul className="mt-2.5 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+          {log.map((entry) => (
+            <li key={entry.key} className="flex items-start gap-3 py-3 pr-3.5 pl-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm leading-normal text-ink-2">{entry.text}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+                  {entry.sites.map((site) => (
+                    <span key={site} className="inline-flex items-center gap-1">
+                      <span className="size-1.5 rounded-full" style={{ background: SITES[site].color }} aria-hidden="true" />
+                      {SITES[site].label}
+                    </span>
+                  ))}
+                  <span>· {entry.source}</span>
+                  <span>· turned down {timeAgo(entry.at)}</span>
+                </p>
+                {entry.heldBack.length > 0 && (
+                  <ul className="mt-1.5 space-y-0.5 text-xs leading-relaxed text-ink-3">
+                    {entry.heldBack.map((held) => (
+                      <li key={`${held.site}:${held.text}`}>
+                        Held back from {SITES[held.site].label}: “{held.text}”
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <Button size="sm" variant="ghost" icon={<RotateCcw size={13} />} onClick={() => void forget(entry)}>
+                Show again
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

@@ -54,6 +54,15 @@ hide and delete everything it stores.
   ("You program VEX robots" → "I program VEX robots"). Tick what you want, reword anything, press
   **Keep and sync**, and those become memories that sync to your other chatbots. Nothing is imported
   without your say-so; the toolbar icon and popup show how many are waiting.
+- **What you turn down stays turned down.** Everything you skip on Review is kept in a **Turned down** log, with
+  its words. Each new find is checked against that log (across all three chatbots) before it's shown or counted:
+  the same fact reworded ("I like hiking" → "I enjoy hiking") is held back and listed under the rejection it
+  repeats, and something close to it (different numbers, the opposite) is shown unticked with the rejection beside
+  it. **Show again** on any line brings it back.
+- **Hide what you don't want to see.** **Settings → On chatbot pages** (or the eye button in the on-page panel)
+  hides the Memory button, the "memories fit" chip, the cards over added context, or the confirmations, separately
+  for ChatGPT, Claude and Gemini, or all of them at once with **Hide all**. With the button hidden, Alt+Shift+M
+  still opens the panel.
 - **You stay in control.** Every memory has its own sharing switches per chatbot plus "keep private".
   You can also pause sharing everywhere or for one chatbot.
 - **A welcome tour that shows, not tells.** On first install the dashboard opens with a short tour of animated

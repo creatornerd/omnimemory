@@ -1,9 +1,19 @@
 import type { StorageBackend } from './backend';
-import { MAX_DISMISSED, discover, groupFinds, textKey, type DiscoverySource, type FoundItem } from './discover';
+import {
+  MAX_DISMISSED,
+  discoverWithHeld,
+  groupFinds,
+  textKey,
+  type DiscoverySource,
+  type FoundItem,
+  type RejectedText,
+} from './discover';
 import { findSensitive } from './sensitive';
 import type { MemoryService } from './service';
 import {
   FIRST_WRITE,
+  MAX_HELD_BACK,
+  MAX_REJECTED,
   SYNC_MODES,
   addActivity,
   applyResults,
@@ -16,7 +26,9 @@ import {
   sameMeaning,
   syncBlocked,
   type ActivityEntry,
+  type HeldBackEntry,
   type HeldChange,
+  type RejectedEntry,
   type OpResult,
   type Plan,
   type RemoteEntry,
@@ -25,7 +37,7 @@ import {
   type SyncLink,
   type SyncOp,
 } from './sync';
-import { MAX_CONTENT_LENGTH, SITE_IDS, type Category, type SiteId } from './types';
+import { MAX_CONTENT_LENGTH, SITE_IDS, type Category, type Memory, type SiteId } from './types';
 
 /** How long a tab may hold a plan before another tab can take over. */
 const LOCK_MS = 75 * 1000;
@@ -52,6 +64,17 @@ export type BeginResult =
   | { status: 'busy' }
   | { status: 'skip'; reason: string }
   | { status: 'ready'; planId: string; ops: SyncOp[]; pulled: number };
+
+/** One line of the rejected log: something turned down, and what has been held back since because it repeats it. */
+export interface RejectedLogEntry {
+  key: string;
+  text: string;
+  source: string;
+  /** Chatbots it was turned down on. */
+  sites: SiteId[];
+  at: string;
+  heldBack: { site: SiteId; text: string; at: string }[];
+}
 
 export interface CommitSummary {
   written: number;
@@ -169,7 +192,7 @@ export class SyncService {
       cache: { ...withoutKey(state.cache, 'requested'), leftOut: JSON.stringify(plan.leftOut ?? []) },
     };
     state = this.withSnapshot(state, remote);
-    state = { ...state, found: discover(site, this.discoverySources(state), library, [...state.dismissed, ...state.accepted]) };
+    state = await this.rediscover(state, library);
     await this.save(state);
     return { status: 'ready', planId, ops: plan.ops, pulled: first.pulls.length };
   }
@@ -279,7 +302,7 @@ export class SyncService {
     state = applyResults(state, { ops, links: state.links, notes: state.notes, leftOut: safeIds(state.cache.leftOut) }, results, this.now());
     if (after) {
       state = this.withSnapshot(state, after);
-      state = { ...state, found: discover(site, this.discoverySources(state), await this.memories.all(), [...state.dismissed, ...state.accepted]) };
+      state = await this.rediscover(state, await this.memories.all());
     }
     await this.save(state);
     const failed = results.filter((result) => !result.ok).length;
@@ -323,6 +346,85 @@ export class SyncService {
       });
     }
     return sources;
+  }
+
+  /** Every chatbot's rejections, to check new finds against. */
+  private async rejectedTexts(except?: SiteState): Promise<RejectedText[]> {
+    const states = await Promise.all(SITE_IDS.map((site) => (except?.site === site ? except : this.state(site))));
+    return states.flatMap((state) => state.rejected.map(({ key, text }) => ({ key, text })));
+  }
+
+  /**
+   * Rebuild this chatbot's Review list from its last snapshot. Anything that
+   * repeats a rejection (on any chatbot) is held back instead of listed.
+   */
+  private async rediscover(state: SiteState, library: Memory[]): Promise<SiteState> {
+    const { found, heldBack } = discoverWithHeld(
+      state.site,
+      this.discoverySources(state),
+      library,
+      [...state.dismissed, ...state.accepted],
+      await this.rejectedTexts(state),
+    );
+    const at = this.now().toISOString();
+    const since = new Map(state.heldBack.map((entry) => [entry.key, entry.at]));
+    const held: HeldBackEntry[] = heldBack.slice(0, MAX_HELD_BACK).map((entry) => ({ ...entry, at: since.get(entry.key) ?? at }));
+    return { ...state, found, heldBack: held };
+  }
+
+  /**
+   * Everything the user turned down on the Review page, newest first, with
+   * the finds held back since because they say the same thing. The same
+   * text turned down on two chatbots is one line.
+   */
+  async rejectedLog(): Promise<RejectedLogEntry[]> {
+    const states = await Promise.all(SITE_IDS.map((site) => this.state(site)));
+    const byKey = new Map<string, RejectedLogEntry>();
+    for (const state of states) {
+      for (const entry of state.rejected) {
+        const line = byKey.get(entry.key);
+        if (line) {
+          if (!line.sites.includes(state.site)) line.sites.push(state.site);
+          if (entry.at > line.at) line.at = entry.at;
+        } else {
+          byKey.set(entry.key, { key: entry.key, text: entry.text, source: entry.source, sites: [state.site], at: entry.at, heldBack: [] });
+        }
+      }
+    }
+    for (const state of states) {
+      for (const held of state.heldBack) {
+        byKey.get(held.rejectedKey)?.heldBack.push({ site: state.site, text: held.text, at: held.at });
+      }
+    }
+    return [...byKey.values()].sort((a, b) => b.at.localeCompare(a.at));
+  }
+
+  /**
+   * Stop treating something as rejected: it, and anything held back because
+   * of it, goes back on the Review page straight away (from the last scan).
+   */
+  async forgetRejection(key: string): Promise<void> {
+    const library = await this.memories.all();
+    for (const site of SITE_IDS) {
+      const state = await this.state(site);
+      const involved =
+        state.rejected.some((entry) => entry.key === key) ||
+        state.dismissed.includes(key) ||
+        state.heldBack.some((entry) => entry.rejectedKey === key);
+      if (!involved) continue;
+      const cleared: SiteState = {
+        ...state,
+        rejected: state.rejected.filter((entry) => entry.key !== key),
+        dismissed: state.dismissed.filter((item) => item !== key),
+      };
+      await this.backend.putSyncState(cleared);
+    }
+    // With every chatbot's log updated, rebuild the lists against it.
+    for (const site of SITE_IDS) {
+      const state = await this.state(site);
+      if (state.snapshot) await this.backend.putSyncState(await this.rediscover(state, library));
+    }
+    this.onChange();
   }
 
   /**
@@ -393,9 +495,19 @@ export class SyncService {
       let state = await this.state(site);
       const doneIds = new Set(done.map((item) => item.id));
       const keptKeys = done.filter(kept).map((item) => textKey(item.text));
-      const skippedKeys = done.filter((item) => !kept(item)).map((item) => textKey(item.text));
+      const turnedDown = done.filter((item) => !kept(item));
+      const skippedKeys = turnedDown.map((item) => textKey(item.text));
+      const at = this.now().toISOString();
+      const rejections: RejectedEntry[] = turnedDown.map((item) => ({
+        key: textKey(item.text),
+        text: item.text,
+        source: item.title ? `${item.title} · ${item.source}` : item.source,
+        at,
+      }));
+      const newKeys = new Set(rejections.map((entry) => entry.key));
       state = {
         ...state,
+        rejected: [...state.rejected.filter((entry) => !newKeys.has(entry.key)), ...rejections].slice(-MAX_REJECTED),
         links: [...state.links, ...links.filter((link) => !state.links.some((l) => l.remoteId === link.remoteId))],
         found: state.found.filter((item) => !doneIds.has(item.id)),
         dismissed: [...new Set([...state.dismissed, ...skippedKeys])].slice(-MAX_DISMISSED),
@@ -406,12 +518,23 @@ export class SyncService {
     return { added, refused };
   }
 
-  /** Bring back everything that was skipped, at the next sync. */
+  /**
+   * Bring back everything that was skipped: the rejected log is cleared, and
+   * what the last scans found is listed again straight away.
+   */
   async resetSkipped(): Promise<void> {
+    const library = await this.memories.all();
     for (const site of SITE_IDS) {
       const state = await this.state(site);
-      if (state.dismissed.length > 0) await this.save({ ...state, dismissed: [] });
+      if (state.dismissed.length > 0 || state.rejected.length > 0 || state.heldBack.length > 0) {
+        await this.backend.putSyncState({ ...state, dismissed: [], rejected: [], heldBack: [] });
+      }
     }
+    for (const site of SITE_IDS) {
+      const state = await this.state(site);
+      if (state.snapshot) await this.backend.putSyncState(await this.rediscover(state, library));
+    }
+    this.onChange();
   }
 
   // ── Asking first ─────────────────────────────────────────────────────────
@@ -522,6 +645,8 @@ export class SyncService {
     await this.save(emptySyncState(site));
   }
 }
+
+type SiteState = SiteSyncState;
 
 function withoutKey(cache: Record<string, string>, key: string): Record<string, string> {
   const { [key]: _dropped, ...rest } = cache;

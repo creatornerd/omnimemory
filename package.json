@@ -1,6 +1,6 @@
 {
   "name": "omnimemory",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "OmniMemory — one shared, user-controlled memory across ChatGPT, Claude and Gemini.",
   "type": "module",

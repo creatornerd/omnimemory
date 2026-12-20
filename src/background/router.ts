@@ -1,5 +1,6 @@
 import {
   MemoryError,
+  OVERLAY_PARTS,
   buildContext,
   describeSensitive,
   findSensitive,
@@ -301,6 +302,16 @@ async function dispatch(request: Request, site: SiteId, deps: RouterDeps): Promi
     case 'ui/open-dashboard': {
       await deps.openDashboard(request.view);
       return null;
+    }
+
+    // Display only: a page can read and change what OmniMemory draws on its own site, nothing else.
+    case 'ui/overlays':
+      return (await service.getSettings()).overlays[site];
+
+    case 'ui/overlays/set': {
+      const parts = request.part === 'all' ? OVERLAY_PARTS : [request.part];
+      const change = Object.fromEntries(parts.map((part) => [part, request.shown]));
+      return (await service.updateSettings({ overlays: { [site]: change } })).overlays[site];
     }
 
     // ── Chatbot memory sync. The site is always the sender's own site, so a
